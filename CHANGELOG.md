@@ -1,4 +1,4 @@
-_Created: 25-08-2026 · Last updated: 17-11-2026_
+_Created: 25-08-2026 · Last updated: 30-11-2026_
 
 # Changelog
 
@@ -10,6 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 <!-- entries land in changelog_queue/ -- appended via tools/changelog_queue_consume.py, consumed by cut_release.py at release-cut (H3355); direct bullets here are hook-blocked -->
 
+## [0.19.65] - 2026-11-30
+
+- **2026-11-18 — H7790 dict UI layer: five RU dictionaries as a first-class surface + bounded mojibake repair**
+    New `/slovari` dictionary layer on samudra.samskrte.ru: dict landing page
+    (Фриш, Кочергина, Коссович, Кнауэр, Смирнов with live entry counts), per-dict
+    pages with a varṇamālā alphabet index, structured headword entry pages
+    (Devanagari/IAST/SLP1/Cyrillic, homonyms, POS tags, glosses, cross-dict
+    links), headword lookup accepting Devanagari/IAST/SLP1, and reverse
+    RU→Sa gloss search returning headword cards with dict badges.
+    `web/corpus_builder/repair_dict_mojibake.py`: bounded token-level
+    Cyrillic↔Latin homoglyph repair over the five dict JSONL files
+    (124 lines repaired; census before/after committed in
+    `web/corpus_builder/mojibake_report/`; 333 unrepairable instances
+    flagged for a human, never silently rewritten).
 ## [0.19.64] - 2026-11-17
 
 - **2026-10-14 — H6560 canon sutra-citation fix (sym-/syn- section)**
