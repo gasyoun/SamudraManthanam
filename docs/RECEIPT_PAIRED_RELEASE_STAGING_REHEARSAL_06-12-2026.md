@@ -242,7 +242,7 @@ only and runs on both the LXC and macOS/BSD.
 - **Paid AI posture** during staging was `AI_ENABLED=false`; production remains
   enabled by the 17-08-2026 operator decision and is unaffected.
 - Staging artefacts (`/opt/samudra/staging/`, worktree registration on
-  `/opt/samudra/repo`, ~1.3 GB) are left in place for the promotion pass and must
+  `/opt/samudra/repo`, measured 2.8 GB on 06-12-2026) are left in place for the promotion pass and must
   be removed after it (`git worktree remove` + `rm -rf`).
 
 ## 8. Changed / checks / inspect
