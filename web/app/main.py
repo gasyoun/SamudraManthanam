@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse
 
 # Imported for its side effect of registering the .mjs mimetype before any
 # static file is served, as well as for STATIC_DIR / mount_static.
+from app.cabinet_proxy import cabinet_proxy_guard
 from app.security import install_credential_log_redaction
 from app.services.regex_executor import ERROR_ENGINE_UNAVAILABLE, RegexContractError
 from app.static_assets import STATIC_DIR, mount_static
@@ -82,6 +83,11 @@ async def regex_contract_error_handler(request: Request, exc: RegexContractError
 
 configure_cors(app)
 app.middleware("http")(security_headers)
+
+# H8790: verified-request gate for the same-host Systema cabinet reverse proxy.
+# Registered last so it wraps the other HTTP middleware and can refuse a marked
+# request before any handler runs. Unmarked public requests are untouched.
+app.middleware("http")(cabinet_proxy_guard)
 
 # Include routers. dict (H7790) must register BEFORE search_page: its
 # /slovari/... paths would otherwise be swallowed by /s/{query:path}.
