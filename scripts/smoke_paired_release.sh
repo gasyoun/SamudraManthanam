@@ -46,14 +46,16 @@ check() {
 }
 
 # check_redirect NAME URL EXPECTED_LOCATION_FRAGMENT
-check_redirect() {
-  local name="$1" url="$2" frag="$3"
-  local hdrs="$TMP/hdrs"
-  curl -sS -m 45 -o /dev/null -D "$hdrs" "$BASE$url" 2>/dev/null
-  if grep -qi "^location:.*$frag" "$hdrs"; then
-    PASS=$((PASS + 1)); printf 'PASS  %-58s redirect %s\n' "$name" "$url"
+check_redirect() { # check_redirect NAME URL LOCATION_FRAGMENT EXPECTED_CODES
+  local name="$1" url="$2" frag="$3" want="${4:-301|302|303|307|308}"
+  local hdrs="$TMP/hdrs" code ok=0
+  code="$(curl -sS -m 45 -o /dev/null -D "$hdrs" -w '%{http_code}' "$BASE$url" 2>/dev/null || echo 000)"
+  case "|$want|" in *"|$code|"*) ok=1 ;; esac
+  [ "$ok" = 1 ] && grep -qi "^location:.*$frag" "$hdrs" || ok=0
+  if [ "$ok" = 1 ]; then
+    PASS=$((PASS + 1)); printf 'PASS  %-58s %s %s\n' "$name" "$code" "$url"
   else
-    FAIL=$((FAIL + 1)); printf 'FAIL  %-58s no redirect to %s (%s)\n' "$name" "$frag" "$url"
+    FAIL=$((FAIL + 1)); printf 'FAIL  %-58s %s (want %s) %s\n' "$name" "$code" "$want" "$url"
     grep -i '^location:' "$hdrs" | head -1 | sed 's/^/      /'
   fi
 }
@@ -70,12 +72,12 @@ say "      source_count:    $(printf '%s' "$BODY" | tr -d '\n' | grep -o '"sourc
 # ── 1. dictionary landing + the five surfaces ───────────────────────────────
 check "dict landing /slovari"                   "200" "/slovari" "Фриш"
 for code in frish kochergina kossovich knauer slovar-smirnova; do
-  check "dict page: $code"                      "200" "/slovari/$code" "Пахтанье"
+  check "dict page: $code (has entries)"        "200" "/slovari/$code" "/slovari/$code/a/"
 done
 
 # ── 2. one known entry per dictionary (positive control) ────────────────────
 # Entry slugs are SLP1 renderings of the IAST headword (DictEntry.slug).
-check "hit frish (a-)"                          "200" "/slovari/frish/a"            ""
+check "hit frish (a-)"                          "200" "/slovari/frish/a-"           ""
 check "hit kochergina (abaddha)"                "200" "/slovari/kochergina/abadDa"  ""
 check "hit kossovich (a, first letter)"         "200" "/slovari/kossovich/a"        ""
 check "hit knauer (aṃśa)"                       "200" "/slovari/knauer/aMSa"        ""
@@ -107,17 +109,17 @@ for code in frish kochergina kossovich knauer slovar-smirnova; do
 done
 
 # ── 4. Russian reverse search (one known hit) ──────────────────────────────
-check "reverse RU search: часть"                "200" "/slovari/ru/%D1%87%D0%B0%D1%81%D1%82%D1%8C" "часть"
+check "reverse RU search: часть (≥1 card)"      "200" "/slovari/ru/%D1%87%D0%B0%D1%81%D1%82%D1%8C" "Найдено записей:"
 
 # ── 5. stable passage link + anchor permalink ──────────────────────────────
 check "stable passage: sundarakāṇḍa"            "200" "/sources/05_ramayana-sundarakanda" ""
-check_redirect "anchor permalink → ?highlight=" "/sources/05_ramayana-sundarakanda/anchor/05_ramayana-sundarakanda:1.1%23sa" "highlight="
+check_redirect "anchor permalink → ?highlight=" "/sources/05_ramayana-sundarakanda/anchor/05_ramayana-sundarakanda:1.1%23sa" "highlight=" "302"
 
 # ── 6. saved reader references ─────────────────────────────────────────────
 # Legacy numeric URL saved by an older reader must still resolve (301/302 to
 # the slug URL); a reference that cannot be resolved must fail closed (404)
 # instead of silently serving a wrong passage.
-check_redirect "saved ref: legacy numeric /sources/1" "/sources/1" "/sources/"
+check_redirect "saved ref: legacy numeric /sources/1" "/sources/1" "/sources/" "301"
 check "saved ref: unresolvable /sources/999999"  "404" "/sources/999999"
 
 say "-- summary: pass=$PASS fail=$FAIL"

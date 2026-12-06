@@ -11,9 +11,11 @@ Dictionary change: [PR #463](https://github.com/gasyoun/SamudraManthanam/pull/46
 
 ## 1. Verdict
 
-The paired switch and the rollback both **pass** on a staging copy built from the
-candidate manifest and the live previous database: **22/22 checks green in each
-state**, with the stored reader state carried through untouched.
+The paired switch **passes** and the **corpus half** of the rollback **passes** on a
+staging copy built from the candidate manifest and the live previous database:
+**22/22 checks green in each state**, with the stored reader state carried through
+untouched. The application-revision half of the rollback (reverting to `37b0cb7`)
+was **not** rehearsed — see § 7.
 
 The release is **not externally accepted yet** — the public host still serves the
 `2026.08` corpus and has no `/slovari` dictionary route — so this is a real
@@ -63,38 +65,82 @@ the live corpus and state databases, `uvicorn` bound to `127.0.0.1:8011`,
 provider calls possible`). The production unit (`:8000`), nginx vhost and
 `/opt/samudra/db/*` were never touched.
 
+Driver log:
+
 ```
-### switch   -> candidate pair (app 2e943fd, corpus 2026.11) 2026-12-06T09:55:50Z
+### switch -> candidate pair (app 2e943fd, corpus 2026.11) 2026-12-06T10:09:51Z
 candidate-smoke-exit=0
-### rollback -> previous pair  (corpus 2026.08)             2026-12-06T09:56:17Z
+### rollback -> previous pair (corpus 2026.08) 2026-12-06T10:10:23Z
+Terminated
 rollback-smoke-exit=0
 ```
 
-Switch (candidate pair, `2026-12-06T09:56:05Z`):
+(`Terminated` is the staging `uvicorn` receiving `SIGTERM` from the stop step
+before the rollback instance starts — not a check failure.)
+
+Candidate pair — verbatim harness output, `smoke-candidate.log`:
 
 ```
+== paired-release smoke · 2026-12-06T10:10:09Z · http://127.0.0.1:8011
 PASS  health: corpus db + state db                               200 /api/health
       corpus metadata: "corpus_version":"2026.11"
       bundle metadata: "bundle_version":"2026.11"
       source_count:    "source_count":235
 PASS  dict landing /slovari                                      200 /slovari
-PASS  dict page: frish|kochergina|kossovich|knauer|slovar-smirnova  200 each
-PASS  hit frish (a-)                                             200 /slovari/frish/a
+PASS  dict page: frish (has entries)                             200 /slovari/frish
+PASS  dict page: kochergina (has entries)                        200 /slovari/kochergina
+PASS  dict page: kossovich (has entries)                         200 /slovari/kossovich
+PASS  dict page: knauer (has entries)                            200 /slovari/knauer
+PASS  dict page: slovar-smirnova (has entries)                   200 /slovari/slovar-smirnova
+PASS  hit frish (a-)                                             200 /slovari/frish/a-
 PASS  hit kochergina (abaddha)                                   200 /slovari/kochergina/abadDa
 PASS  hit kossovich (a, first letter)                            200 /slovari/kossovich/a
-PASS  hit knauer (aṃśa)                                          200 /slovari/knauer/aMSa
+PASS  hit knauer (aṃśa)                                       200 /slovari/knauer/aMSa
 PASS  hit slovar-smirnova (svasti)                               200 /slovari/slovar-smirnova/svasti
-PASS  miss ×5 (zzqqxx, one per dictionary)                       404 each
-PASS  reverse RU search: часть                                   200 /slovari/ru/<часть>
-PASS  stable passage: sundarakāṇḍa                               200 /sources/05_ramayana-sundarakanda
-PASS  anchor permalink → ?highlight=                       302 /sources/05_ramayana-sundarakanda/anchor/05_ramayana-sundarakanda:1.1%23sa
-PASS  saved ref: legacy numeric /sources/1                 301 → /sources/01_atharvaveda
+PASS  miss: frish (zzqqxx)                                       404 /slovari/frish/zzqqxx-1796551820 (404)
+PASS  miss: kochergina (zzqqxx)                                  404 /slovari/kochergina/zzqqxx-1796551820 (404)
+PASS  miss: kossovich (zzqqxx)                                   404 /slovari/kossovich/zzqqxx-1796551821 (404)
+PASS  miss: knauer (zzqqxx)                                      404 /slovari/knauer/zzqqxx-1796551822 (404)
+PASS  miss: slovar-smirnova (zzqqxx)                             404 /slovari/slovar-smirnova/zzqqxx-1796551822 (404)
+PASS  reverse RU search: часть (≥1 card)                  200 /slovari/ru/%D1%87%D0%B0%D1%81%D1%82%D1%8C
+PASS  stable passage: sundarakāṇḍa                          200 /sources/05_ramayana-sundarakanda
+PASS  anchor permalink → ?highlight=                           302 /sources/05_ramayana-sundarakanda/anchor/05_ramayana-sundarakanda:1.1%23sa
+PASS  saved ref: legacy numeric /sources/1                       301 /sources/1
 PASS  saved ref: unresolvable /sources/999999                    404 /sources/999999
 -- summary: pass=22 fail=0
 ```
 
-Rollback (previous pair, `2026-12-06T09:56:35Z`) — same 22 checks, same controls,
-same state file, `corpus_version=2026.08` / `bundle_version=2026.08`, `pass=22 fail=0`.
+Previous pair after rollback — verbatim, `smoke-rollback.log`:
+
+```
+== paired-release smoke · 2026-12-06T10:10:41Z · http://127.0.0.1:8011
+PASS  health: corpus db + state db                               200 /api/health
+      corpus metadata: "corpus_version":"2026.08"
+      bundle metadata: "bundle_version":"2026.08"
+      source_count:    "source_count":235
+PASS  dict landing /slovari                                      200 /slovari
+PASS  dict page: frish (has entries)                             200 /slovari/frish
+PASS  dict page: kochergina (has entries)                        200 /slovari/kochergina
+PASS  dict page: kossovich (has entries)                         200 /slovari/kossovich
+PASS  dict page: knauer (has entries)                            200 /slovari/knauer
+PASS  dict page: slovar-smirnova (has entries)                   200 /slovari/slovar-smirnova
+PASS  hit frish (a-)                                             200 /slovari/frish/a-
+PASS  hit kochergina (abaddha)                                   200 /slovari/kochergina/abadDa
+PASS  hit kossovich (a, first letter)                            200 /slovari/kossovich/a
+PASS  hit knauer (aṃśa)                                       200 /slovari/knauer/aMSa
+PASS  hit slovar-smirnova (svasti)                               200 /slovari/slovar-smirnova/svasti
+PASS  miss: frish (zzqqxx)                                       404 /slovari/frish/zzqqxx-1796551852 (404)
+PASS  miss: kochergina (zzqqxx)                                  404 /slovari/kochergina/zzqqxx-1796551852 (404)
+PASS  miss: kossovich (zzqqxx)                                   404 /slovari/kossovich/zzqqxx-1796551853 (404)
+PASS  miss: knauer (zzqqxx)                                      404 /slovari/knauer/zzqqxx-1796551854 (404)
+PASS  miss: slovar-smirnova (zzqqxx)                             404 /slovari/slovar-smirnova/zzqqxx-1796551854 (404)
+PASS  reverse RU search: часть (≥1 card)                  200 /slovari/ru/%D1%87%D0%B0%D1%81%D1%82%D1%8C
+PASS  stable passage: sundarakāṇḍa                          200 /sources/05_ramayana-sundarakanda
+PASS  anchor permalink → ?highlight=                           302 /sources/05_ramayana-sundarakanda/anchor/05_ramayana-sundarakanda:1.1%23sa
+PASS  saved ref: legacy numeric /sources/1                       301 /sources/1
+PASS  saved ref: unresolvable /sources/999999                    404 /sources/999999
+-- summary: pass=22 fail=0
+```
 
 Post-rehearsal production check: `systemctl is-active samudra` → `active`,
 `http://127.0.0.1:8000/` → `200`.
@@ -111,12 +157,53 @@ silently serving a neighbouring passage (Q87 unresolved state).
 The harness refuses a bad state instead of always passing:
 
 ```
-staging (previous pair, :8011)   exit=0   -- summary: pass=22 fail=0
-live host (:8000, 2026.08, no /slovari)  exit=1   -- summary: pass=10 fail=12
+staging, candidate pair (:8011)                exit=0   -- summary: pass=22 fail=0
+staging, previous pair (:8011)                 exit=0   -- summary: pass=22 fail=0
+live host (:8000, corpus 2026.08, no /slovari) exit=1   -- summary: pass=10 fail=12
 ```
 
-The live host scores 10/22 because the dictionary routes do not exist there —
-which is exactly the release gap this receipt documents.
+Verbatim output of the negative control (`smoke-negative.log`), i.e. the same
+harness pointed at the publicly served state:
+
+```
+== paired-release smoke · 2026-12-06T10:10:53Z · http://127.0.0.1:8000
+PASS  health: corpus db + state db                               200 /api/health
+      corpus metadata: "corpus_version":"2026.08"
+      bundle metadata: "bundle_version":"2026.08"
+      source_count:    "source_count":235
+FAIL  dict landing /slovari                                      404 /slovari
+      missing needle: Фриш
+FAIL  dict page: frish (has entries)                             404 /slovari/frish
+      missing needle: /slovari/frish/a/
+FAIL  dict page: kochergina (has entries)                        404 /slovari/kochergina
+      missing needle: /slovari/kochergina/a/
+FAIL  dict page: kossovich (has entries)                         404 /slovari/kossovich
+      missing needle: /slovari/kossovich/a/
+FAIL  dict page: knauer (has entries)                            404 /slovari/knauer
+      missing needle: /slovari/knauer/a/
+FAIL  dict page: slovar-smirnova (has entries)                   404 /slovari/slovar-smirnova
+      missing needle: /slovari/slovar-smirnova/a/
+FAIL  hit frish (a-)                                             404 /slovari/frish/a-
+FAIL  hit kochergina (abaddha)                                   404 /slovari/kochergina/abadDa
+FAIL  hit kossovich (a, first letter)                            404 /slovari/kossovich/a
+FAIL  hit knauer (aṃśa)                                       404 /slovari/knauer/aMSa
+FAIL  hit slovar-smirnova (svasti)                               404 /slovari/slovar-smirnova/svasti
+PASS  miss: frish (zzqqxx)                                       404 /slovari/frish/zzqqxx-1796551853 (404)
+PASS  miss: kochergina (zzqqxx)                                  404 /slovari/kochergina/zzqqxx-1796551853 (404)
+PASS  miss: kossovich (zzqqxx)                                   404 /slovari/kossovich/zzqqxx-1796551853 (404)
+PASS  miss: knauer (zzqqxx)                                      404 /slovari/knauer/zzqqxx-1796551853 (404)
+PASS  miss: slovar-smirnova (zzqqxx)                             404 /slovari/slovar-smirnova/zzqqxx-1796551853 (404)
+FAIL  reverse RU search: часть (≥1 card)                  404 /slovari/ru/%D1%87%D0%B0%D1%81%D1%82%D1%8C
+      missing needle: Найдено записей:
+PASS  stable passage: sundarakāṇḍa                          200 /sources/05_ramayana-sundarakanda
+PASS  anchor permalink → ?highlight=                           302 /sources/05_ramayana-sundarakanda/anchor/05_ramayana-sundarakanda:1.1%23sa
+PASS  saved ref: legacy numeric /sources/1                       301 /sources/1
+PASS  saved ref: unresolvable /sources/999999                    404 /sources/999999
+-- summary: pass=10 fail=12
+```
+
+The live host scores 10/22 — every dictionary surface fails there — which is
+exactly the release gap this receipt documents.
 
 ## 6. External smoke checklist (for the promotion pass)
 
@@ -125,12 +212,12 @@ Run from a client outside the LXC, against `https://samudra.samskrte.ru`
 the host):
 
 1. `GET /api/health` → `corpus_version=2026.11`, `bundle_version=2026.11`, `source_count=235`, `input_manifest_hash=sha256:bfa492be…`.
-2. `GET /slovari` → `200`, five dictionary cards with non-zero entry counts.
-3. One known entry per dictionary: `/slovari/frish/a`, `/slovari/kochergina/abadDa`, `/slovari/kossovich/a`, `/slovari/knauer/aMSa`, `/slovari/slovar-smirnova/svasti` → `200`.
+2. `GET /slovari` → `200`, five dictionary cards; each `/slovari/<code>` page carries letter links (`/slovari/<code>/a/…`), which only render when entries exist.
+3. One known entry per dictionary: `/slovari/frish/a-`, `/slovari/kochergina/abadDa`, `/slovari/kossovich/a`, `/slovari/knauer/aMSa`, `/slovari/slovar-smirnova/svasti` → `200`.
 4. One deliberate miss per dictionary (any nonsense slug) → `404`.
-5. `GET /slovari/ru/часть` → `200` with Russian gloss cards.
+5. `GET /slovari/ru/часть` → `200` and the page says `Найдено записей:` with at least one card.
 6. `GET /sources/05_ramayana-sundarakanda` → `200`; the anchor permalink redirects to `?highlight=`.
-7. `GET /sources/1` → `301` to `/sources/01_atharvaveda`; `GET /sources/999999` → `404`.
+7. `GET /sources/1` → `301` to `/sources/01_atharvaveda`; the passage anchor redirect → `302` with `?highlight=`; `GET /sources/999999` → `404`.
 8. Record `git -C /opt/samudra/repo rev-parse HEAD` in the promotion receipt: it must read `2e943fd` (or a later reviewed revision) **together with** corpus `2026.11`.
 
 `scripts/smoke_paired_release.sh <BASE_URL>` automates steps 1–7 (22 checks,
@@ -163,6 +250,26 @@ only and runs on both the LXC and macOS/BSD.
 - **Changed:** `scripts/smoke_paired_release.sh` (new, reusable paired-release
   smoke harness) and this receipt.
 - **Checks:** candidate index build (`publish.py --manifest`, 235 sources /
-  744 151 lines, atomic swap), switch smoke 22/22, rollback smoke 22/22, public
-  re-probe, production liveness after the pass.
+  744 151 lines, atomic swap), switch smoke 22/22, rollback smoke 22/22, negative
+  control 10/22 `exit 1` on the live host, public re-probe, production liveness
+  after the pass, independent `lane-reviewer` audit (§ 9).
 - **Inspect first:** § 4 transcript, then § 3 pins.
+
+## 9. Independent verification history
+
+A reviewer distinct from the executor (`lane-reviewer`, opencode read-only
+review) audited the first revision of the harness and this receipt and returned
+`fail` on six counts. Resolution of each:
+
+| Finding | Resolution |
+|---|---|
+| `PASS hit frish (a-)` on `/slovari/frish/a` looked contradicted by `frish.jsonl` (no headword `a`) | Re-probed: `/slovari/frish/a` returned `200` with title `ā — Фриш`, i.e. the entry for **ā**, whose SLP1 slug also folds to `a` — legitimate but ambiguous. Control changed to the unambiguous `/slovari/frish/a-` (`200`, title `a- — Фриш`), and the whole rehearsal was re-run. |
+| § 4 presented a condensed rendering as a "transcript" with timestamps | § 4 now carries the **verbatim** `smoke-candidate.log` / `smoke-rollback.log` output from the re-run, and the driver log is shown separately. |
+| Reverse-search needle `часть` is echoed in the page title even with zero results | Needle tightened to `Найдено записей:`, which renders only when at least one card is returned. |
+| Per-dictionary page needle `Пахтанье` is sitewide brand text | Needle tightened to the per-dictionary letter link `/slovari/<code>/a/`, which only renders when the dictionary resolves in the corpus DB. |
+| `check_redirect` accepted any redirect class | Redirect checks now pin the exact code (`301` legacy reference, `302` anchor permalink). |
+| § 1 verdict read broader than what was rehearsed | § 1 now scopes the pass to the **corpus half** of the rollback and points at § 7 for the un-rehearsed application-revision half. |
+
+The reviewer's box-side caveat stands: DB sizes, hashes, timings and
+`systemctl` output are receipt assertions taken on the host, not reproducible
+from the worktree.
