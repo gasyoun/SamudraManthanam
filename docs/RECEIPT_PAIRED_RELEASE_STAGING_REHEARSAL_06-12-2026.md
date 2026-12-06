@@ -106,7 +106,19 @@ restore. A legacy numeric reference (`/sources/1`) still resolves to its slug
 (Q87 positive), and an unknown reference fails closed with `404` instead of
 silently serving a neighbouring passage (Q87 unresolved state).
 
-## 5. External smoke checklist (for the promotion pass)
+## 5. Harness self-controls (positive and negative)
+
+The harness refuses a bad state instead of always passing:
+
+```
+staging (previous pair, :8011)   exit=0   -- summary: pass=22 fail=0
+live host (:8000, 2026.08, no /slovari)  exit=1   -- summary: pass=10 fail=12
+```
+
+The live host scores 10/22 because the dictionary routes do not exist there —
+which is exactly the release gap this receipt documents.
+
+## 6. External smoke checklist (for the promotion pass)
 
 Run from a client outside the LXC, against `https://samudra.samskrte.ru`
 (the sslip name is not a valid external vantage — its certificate does not cover
@@ -125,7 +137,7 @@ the host):
 non-zero exit on any failure) and was the harness used above; it is bash + curl
 only and runs on both the LXC and macOS/BSD.
 
-## 6. Risks and open dependencies
+## 7. Risks and open dependencies
 
 - **App-revision rollback is not rehearsed.** The rollback half swapped the
   corpus database back (`2026.08`) while the staging app stayed on `2e943fd`;
@@ -146,7 +158,7 @@ only and runs on both the LXC and macOS/BSD.
   `/opt/samudra/repo`, ~1.3 GB) are left in place for the promotion pass and must
   be removed after it (`git worktree remove` + `rm -rf`).
 
-## 7. Changed / checks / inspect
+## 8. Changed / checks / inspect
 
 - **Changed:** `scripts/smoke_paired_release.sh` (new, reusable paired-release
   smoke harness) and this receipt.
