@@ -107,9 +107,10 @@ the public surface: a request with no marker is an ordinary public request and
 keeps the existing routing, with no trusted identity and no capability.
 
 Any invalid marked request gets one generic `403 {"detail": "Forbidden"}` and
-is refused **before routing**, so no handler runs. The refusal log carries a
-fixed reason code only — never the secret, user reference, timestamp or
-signature. A verified request keeps the existing routing and receives only
+is refused **before routing**, so no handler runs. The refusal is
+non-cacheable, so a shared cache cannot later serve that 403 to an ordinary
+unmarked request for the same URL. The refusal log carries a fixed reason code
+only — never the secret, user reference, timestamp or signature. A verified request keeps the existing routing and receives only
 `X-Systema-Cabinet-Verified: v1` on the response, marked `Cache-Control:
 private, no-store` so a shared cache cannot replay the marker to an unmarked
 caller. It gets no Samudra session, private route, extra data or elevated

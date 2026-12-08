@@ -24,9 +24,10 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.cabinet_proxy import cabinet_proxy_guard
+
 # Imported for its side effect of registering the .mjs mimetype before any
 # static file is served, as well as for STATIC_DIR / mount_static.
-from app.cabinet_proxy import cabinet_proxy_guard
 from app.security import install_credential_log_redaction
 from app.services.regex_executor import ERROR_ENGINE_UNAVAILABLE, RegexContractError
 from app.static_assets import STATIC_DIR, mount_static
