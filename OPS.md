@@ -187,7 +187,7 @@ journalctl -u samudra -n 40 --no-pager
 
 ```bash
 curl -fsS -o /dev/null -w "%{http_code}\n" \
-  https://samudra.193.232.229.92.sslip.io/
+  https://samudra.samskrte.ru/
 ```
 
 **Note:** hairpin from the LXC itself to the public sslip.io name can fail
@@ -479,7 +479,7 @@ python3 /opt/samudra/repo/scripts/enable_security_headers.py
 python3 /opt/samudra/repo/scripts/enable_security_headers.py --apply
 
 # Handoff prove-with:
-curl -sI https://samudra.193.232.229.92.sslip.io/ | grep -i strict
+curl -sI https://samudra.samskrte.ru/ | grep -i strict
 # expect: strict-transport-security: max-age=31536000; includeSubDomains
 ```
 
@@ -489,7 +489,7 @@ to `/etc/nginx/snippets/`, includes it in every `listen 443` server (and in
 every `location` that already has `add_header`, because nginx does not inherit
 those), runs `nginx -t`, reloads. It **refuses** to touch a listen-80 server.
 
-On-box note: `https://samudra.193.232.229.92.sslip.io` times out from the
+On-box note: `https://samudra.samskrte.ru` times out from the
 LXC itself (no hairpin NAT). The script falls back to
 `curl --resolve host:443:127.0.0.1`, which still hits the real nginx 443
 listener + cert. Prove-with from a machine that can reach the public name.
@@ -510,7 +510,7 @@ is still the Systema vhost (P11 — do not merge them).
 
 ```bash
 curl -sS -o /dev/null -w '%{http_code}\n' https://samudra.samskrte.ru/api/health
-curl -sS -o /dev/null -w '%{http_code}\n' https://samudra.193.232.229.92.sslip.io/api/health
+curl -sS -o /dev/null -w '%{http_code}\n' https://samudra.samskrte.ru/api/health
 # both 200
 ```
 
@@ -656,7 +656,7 @@ catch a regression against the recorded floor:
 
 ```bash
 python web/scripts/performance_baseline.py \
-  --base-url https://samudra.193.232.229.92.sslip.io
+  --base-url https://samudra.samskrte.ru
 ```
 
 Writes a fresh measurement table; commit the updated
