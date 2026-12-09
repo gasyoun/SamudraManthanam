@@ -154,8 +154,16 @@ def verify_cabinet_proxy_request(
 
 
 def _forbidden() -> JSONResponse:
-    """The one refusal shape: generic, stable, and free of assertion detail."""
-    return JSONResponse(status_code=403, content={"detail": "Forbidden"})
+    """The one refusal shape: generic, stable, and free of assertion detail.
+
+    The refusal is non-cacheable too: a shared cache must not store a 403 for a
+    URL and later serve it to an ordinary unmarked request for that URL.
+    """
+    return JSONResponse(
+        status_code=403,
+        content={"detail": "Forbidden"},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def _strip_client_verified_header(request: Request) -> None:
