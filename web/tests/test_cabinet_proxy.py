@@ -129,7 +129,7 @@ def test_valid_marked_request_does_not_expose_the_user_ref():
 
     assert response.status_code == 200
     assert USER_REF not in response.text
-    assert USER_REF not in response.headers
+    assert USER_REF not in str(response.headers)
 
 
 def test_valid_marked_post_uses_existing_routing():
@@ -141,6 +141,14 @@ def test_valid_marked_post_uses_existing_routing():
 
     assert response.status_code == 200
     assert response.headers[CABINET_VERIFIED_HEADER] == CABINET_VERSION
+
+
+def test_verified_cabinet_request_does_not_bypass_admin_auth():
+    """The marker is not an admin credential or an elevated session."""
+    response = client.post("/api/admin/vacuum", headers=_signed_headers(method="POST"))
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Forbidden"}
 
 
 def test_hmac_message_is_exact_ref_pipe_timestamp_pipe_uppercase_method():
@@ -179,6 +187,7 @@ def test_marked_request_fails_closed_without_a_configured_secret(monkeypatch):
 
     assert response.status_code == 403
     assert response.json() == {"detail": "Forbidden"}
+    assert response.headers["cache-control"] == "no-store"
     assert CABINET_VERIFIED_HEADER not in response.headers
 
 
@@ -340,7 +349,7 @@ def test_refusal_is_generic_and_logs_no_assertion_values(caplog):
     assert response.text == '{"detail":"Forbidden"}'
     for sensitive in (DUMMY_SECRET, bad_ref, bad_signature):
         assert sensitive not in response.text
-        assert sensitive not in response.headers
+        assert sensitive not in str(response.headers)
         assert sensitive not in caplog.text
 
 
