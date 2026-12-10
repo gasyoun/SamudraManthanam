@@ -12,7 +12,7 @@ the first-time install + corpus publish reference.
 
 **Current production (Wave P, LXC `samskrtam150` / `193.232.229.92`):**
 `/opt/samudra`, public
-`https://samudra.193.232.229.92.sslip.io/`, unit `samudra`. Do not point
+`https://samudra.samskrte.ru/`, unit `samudra`. Do not point
 nginx `server_name` at `samskrte.ru` (separate product on the same host).
 
 ---
@@ -258,16 +258,16 @@ Status: [`docs/H2398_NGINX_HSTS_SECURITY_HEADERS_STATUS.md`](https://github.com/
 
 ### Branded hostname (Wave P5 / H2391) — human DNS first
 
-Production today is reachable at the free sslip fallback:
+Production today is reachable at the branded URL:
 
-`https://samudra.193.232.229.92.sslip.io/`
+`https://samudra.samskrte.ru/`
 
 A **branded** name (recommended: `samudra.samskrte.ru`) is **not done** until:
 
 1. A human creates an **A-record** → `193.232.229.92` (apex `samskrte.ru` NS is reg.ru).
 2. Certbot issues a cert for that name and nginx serves HTTPS.
 3. `curl -I https://<name>/api/health` returns **200**.
-4. The sslip Host still returns 200 (permanent fallback; P11 keeps `samskrte.ru` Systema vhost separate).
+4. ~~The sslip Host still returns 200 (permanent fallback)~~ — historical: since the branded-only cert of 14-10-2026 the sslip name fails TLS (`curl` exit 60), so it is NOT a fallback; P11 keeps the `samskrte.ru` Systema vhost separate.
 
 **Do not treat missing DNS as done.** The gate script exits **2** on NXDOMAIN / wrong IP:
 
@@ -282,7 +282,7 @@ python3 /opt/samudra/repo/scripts/enable_branded_hostname.py \
   --hostname samudra.samskrte.ru --apply
 
 curl -I https://samudra.samskrte.ru/api/health
-curl -I https://samudra.193.232.229.92.sslip.io/api/health
+curl -I https://samudra.samskrte.ru/api/health
 ```
 
 What `--apply` does: injects the branded name into every `server_name` line that
