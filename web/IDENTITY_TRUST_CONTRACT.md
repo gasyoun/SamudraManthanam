@@ -1,6 +1,6 @@
 # Samudra Manthanam — Identity and Trust Contract
 
-_Created: 05-08-2026 · Last updated: 05-08-2026_
+_Created: 05-08-2026 · Last updated: 06-12-2026 — H8790 cabinet reverse-proxy assertion (receiving side)_
 
 Companion to [SEARCH_CONTRACT.md](https://github.com/gasyoun/SamudraManthanam/blob/main/web/SEARCH_CONTRACT.md). Where that document specifies what the search boundary accepts, this one specifies who the write boundaries believe, and on what evidence. Delivered by [H1926](https://github.com/gasyoun/Uprava/blob/main/handoffs/archive/H1926-Opus_SamudraManthanam_bounded-regex-correction-trust_30.07.26.md) (Lane C of the architecture-integrity wave), acceptance criteria C3–C7.
 
@@ -87,7 +87,42 @@ Two properties worth stating because their absence is invisible:
 
 Known trade-off of fixed windows: a caller can spend a full quota at the end of one window and again at the start of the next. For an abuse cap measured in proposals per hour that burst is acceptable; it is documented rather than discovered.
 
-## 6. Operator migration
+## 6. Systema cabinet reverse-proxy assertion
+
+The Systema cabinet is served from the same host and reverse-proxies some
+Samudra requests. Those requests may carry a signed assertion of the cabinet
+user. The marker is a claim; it is trusted only when every field verifies.
+Implemented in [`web/app/cabinet_proxy.py`](https://github.com/gasyoun/SamudraManthanam/blob/main/web/app/cabinet_proxy.py).
+
+| Header | Requirement |
+|---|---|
+| `X-Systema-Cabinet-Request` | Exactly `v1`. Any other value is refused, not ignored. |
+| `X-Systema-User-Id` | Exactly 64 lowercase hexadecimal characters. |
+| `X-Systema-Proxy-Timestamp` | Unix seconds, within 60 seconds of the receiving clock in either direction. Future timestamps outside the window are refused exactly like old ones. |
+| `X-Systema-Proxy-Sig` | 64-character hex HMAC-SHA256, keyed by `SAMUDRA_PROXY_SECRET`, over exactly `ref\|timestamp\|METHOD` with the HTTP method uppercased and the timestamp header string used verbatim. Hex case does not change the digest value; comparison is `hmac.compare_digest`. |
+
+`SAMUDRA_PROXY_SECRET` must be nonempty; when it is unset the marked lane is
+**closed** and every request carrying the marker gets 403. This does not close
+the public surface: a request with no marker is an ordinary public request and
+keeps the existing routing, with no trusted identity and no capability.
+
+Any invalid marked request gets one generic `403 {"detail": "Forbidden"}` and
+is refused **before routing**, so no handler runs. The refusal is
+non-cacheable, so a shared cache cannot later serve that 403 to an ordinary
+unmarked request for the same URL. The refusal log carries a fixed reason code
+only — never the secret, user reference, timestamp or signature. A verified request keeps the existing routing and receives only
+`X-Systema-Cabinet-Verified: v1` on the response, marked `Cache-Control:
+private, no-store` so a shared cache cannot replay the marker to an unmarked
+caller. It gets no Samudra session, private route, extra data or elevated
+capability. A client-supplied `X-Systema-Cabinet-Verified` header is stripped
+before routing; the application is the only issuer of that response header.
+
+The HMAC message is the three contract fields, not the path: this gate grants
+no capability, so path binding adds nothing here. Replay is bounded by the
+60-second timestamp window. Tests use dummy secrets only:
+[`web/tests/test_cabinet_proxy.py`](https://github.com/gasyoun/SamudraManthanam/blob/main/web/tests/test_cabinet_proxy.py).
+
+## 7. Operator migration
 
 - Admin calls move from `?key=…` to a header:
   ```sh

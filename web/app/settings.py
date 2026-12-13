@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     # Admin
     ADMIN_SECRET_KEY: str = ""
 
+    # Systema cabinet reverse-proxy assertion (H8790). Empty means the marked
+    # cabinet lane is closed: any request carrying X-Systema-Cabinet-Request is
+    # refused 403. Ordinary public requests (no marker) are unaffected.
+    SAMUDRA_PROXY_SECRET: str = ""
+
     # AI Settings
     AI_PROVIDER: str = "openai-compatible"
     AI_BASE_URL: str = ""
