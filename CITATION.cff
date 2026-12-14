@@ -30,8 +30,8 @@ identifiers:
   - description: "Corpus of record dataset (Zenodo concept DOI, resource_type: dataset)"
     type: doi
     value: "10.5281/zenodo.22149933"
-version: 0.19.65
-date-released: 2026-11-30
+version: 0.19.70
+date-released: 2026-12-14
 keywords:
   - Sanskrit
   - Russian

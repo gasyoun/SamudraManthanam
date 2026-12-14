@@ -1,4 +1,4 @@
-_Created: 25-08-2026 · Last updated: 30-11-2026_
+_Created: 25-08-2026 · Last updated: 14-12-2026_
 
 # Changelog
 
@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 <!-- entries land in changelog_queue/ -- appended via tools/changelog_queue_consume.py, consumed by cut_release.py at release-cut (H3355); direct bullets here are hook-blocked -->
 
+## [0.19.70] - 2026-12-14
+
+- **2026-12-06 — H8790 cabinet reverse-proxy assertion (Samudra receiving side)**
+  Added `web/app/cabinet_proxy.py`: an HTTP gate for the same-host Systema
+  cabinet reverse proxy. A request with `X-Systema-Cabinet-Request: v1` must
+  present a 64-lowercase-hex `X-Systema-User-Id`, a unix-seconds
+  `X-Systema-Proxy-Timestamp` inside a 60-second past/future window, and a
+  constant-time-verified hex HMAC-SHA256 `X-Systema-Proxy-Sig` over exactly
+  `ref|timestamp|UPPERCASE_METHOD`, keyed by the new nonempty
+  `SAMUDRA_PROXY_SECRET` setting. Invalid marked requests get one generic 403
+  before routing, with no assertion values logged and no handler call; valid
+  ones keep existing routing and receive only
+  `X-Systema-Cabinet-Verified: v1` (non-cacheable). Requests without the
+  marker remain ordinary public requests with no trusted identity, capability,
+  session, route or data change. New `web/tests/test_cabinet_proxy.py` covers
+  the full accept/refuse matrix with dummy secrets; the trust boundary is
+  documented in `web/IDENTITY_TRUST_CONTRACT.md` §6.
+- **Paired-release staging rehearsal receipt** (H8810): `scripts/smoke_paired_release.sh` (22-check paired smoke over five Russian dictionaries, reverse RU search, stable passage, saved reference) plus `docs/RECEIPT_PAIRED_RELEASE_STAGING_REHEARSAL_06-12-2026.md` — corpus bundle 2026.11 built from the manifest (235 sources / 744 151 lines) and a switch→rollback rehearsal, 22/22 green in both states with reader state preserved. Production promotion untouched.
 ## [0.19.65] - 2026-11-30
 
 - **2026-11-18 — H7790 dict UI layer: five RU dictionaries as a first-class surface + bounded mojibake repair**
