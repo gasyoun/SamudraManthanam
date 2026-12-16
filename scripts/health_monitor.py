@@ -21,9 +21,6 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-sys.stdout.reconfigure(encoding="utf-8")
-sys.stderr.reconfigure(encoding="utf-8")
-
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
@@ -61,16 +58,15 @@ def _save_state(state: dict) -> None:
         json.dump(state, f)
 
 
-def _append_log(line: str) -> None:
-    os.makedirs(LOG_DIR, exist_ok=True)
-    with open(LOG_FILE, "a", encoding="utf-8") as f:
-        f.write(line + "\n")
-
-
-def _append_journal(line: str) -> None:
-    os.makedirs(LOG_DIR, exist_ok=True)
-    with open(JOURNAL_FILE, "a", encoding="utf-8") as f:
-        f.write(line + "\n")
+def _append_line(path: str, line: str) -> bool:
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError as exc:
+        print(f"WARNING: cannot append to {path}: {exc}", file=sys.stderr)
+        return False
+    return True
 
 
 def _http_get(path: str) -> tuple[int, dict | None]:
@@ -158,7 +154,6 @@ def check_search() -> tuple[bool, str]:
 
 def main() -> None:
     ts = _now_iso()
-    state = _load_state()
 
     health_ok, health_msg = check_health()
     search_ok, search_msg = check_search()
@@ -167,16 +162,26 @@ def main() -> None:
     overall = "PASS" if all_ok else "FAIL"
 
     log_line = f"{ts} {overall} | {health_msg} | {search_msg}"
-    _append_log(log_line)
+    if not _append_line(LOG_FILE, log_line):
+        print(log_line, file=sys.stderr)
     print(log_line)
+
+    # The counter shares the log directory. Never overwrite unreadable history.
+    try:
+        state = _load_state()
+    except OSError as exc:
+        print(f"WARNING: cannot read {STATE_FILE}: {exc}; counter unavailable", file=sys.stderr)
+        return
 
     if all_ok:
         if state["consecutive_failures"] > 0:
             recovery_msg = (
                 f"{ts} RECOVERY after {state['consecutive_failures']} failure(s)"
             )
-            _append_log(recovery_msg)
-            _append_journal(recovery_msg)
+            logged = _append_line(LOG_FILE, recovery_msg)
+            journaled = _append_line(JOURNAL_FILE, recovery_msg)
+            if not (logged and journaled):
+                print(recovery_msg, file=sys.stderr)
         state["consecutive_failures"] = 0
     else:
         state["consecutive_failures"] += 1
@@ -187,11 +192,16 @@ def main() -> None:
                 f"{ts} CRITICAL: {fail_count} consecutive failures — "
                 f"INVESTIGATE {BASE_URL} | {health_msg} | {search_msg}"
             )
-            _append_journal(alert_msg)
+            _append_line(JOURNAL_FILE, alert_msg)
             print(alert_msg, file=sys.stderr)
 
-    _save_state(state)
+    try:
+        _save_state(state)
+    except OSError as exc:
+        print(f"WARNING: cannot save {STATE_FILE}: {exc}; counter not persisted", file=sys.stderr)
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     main()
