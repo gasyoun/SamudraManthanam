@@ -57,5 +57,6 @@ jobs:
           server: ${{ secrets.FTP_HOST }}
           username: ${{ secrets.FTP_USER }}
           password: ${{ secrets.FTP_PASS }}
+          protocol: ftps
           local-dir: corpus-faq-out/
           server-dir: www/samskrtam.ru/corpus-faq/
