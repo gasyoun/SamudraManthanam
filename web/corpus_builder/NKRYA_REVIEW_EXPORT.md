@@ -106,3 +106,38 @@ Russian TSV still reports a single best parse. Use staging for alternatives.
    For Sanskrit compare surface, compound members, unsandhied forms and lemmas.
 4. Agree script, tag sets, metadata, date intervals, and a sample import with
    the curators. Only then implement and revalidate the requested adapter.
+
+## Account for every source occurrence
+
+```sh
+python web/corpus_builder/nkrya_ledger.py ../private-ledger
+python web/corpus_builder/nkrya_ledger.py --verify ../private-ledger
+```
+
+This is a **separate** full-manifest index, not a second candidate export.
+`occurrences.jsonl.gz` has one record per active, nonempty source pair, even
+when the pair is unsuitable for export. It contains no text. Keep the index
+private with its immutable source files. The complete key is (source slug,
+group), checked against the source digest. Both original side IDs and text
+digests are recorded. To recover a witness, use its own source and IDs;
+do not copy metadata from an alias target. `ledger.json` contains counters.
+Verification replays the manifest and checks every record and the summary.
+
+- Add the mutually exclusive `routes`, not every count in the report.
+  `alias_of` points to an identical pair of IDs and texts, which **can itself
+  be a gap**. `issue` is a surface check regardless of route; replacement
+  character counts also survive overlapping issues. A short speaker cue
+  after an ellipsis is flagged for review, not treated as a full translation.
+- A repeated key with different witnesses keeps all versions. Unknown
+  conflicts stay unresolved. In Somadeva books 1–10 the [sentence
+  index](somadeva_lingtrain_to_canonical.py) and the [verse
+  index](somadeva_gretil_to_canonical.py) use different units. Do not join
+  by the printed numbers. Distinct layer names require both the expected
+  filename and consistent structures on the two sides.
+- A presentation match permits only a final full stop, slash separators
+  and spacing differences in Sanskrit; Russian must be identical. A
+  reciprocal `match_hint` is set only for a single witness per layer in
+  the same book and wave. It can point to a **different** group number.
+  These hints overlap the routes. They are not automatically coalesced,
+  counted as independent translations or promoted to reviewed alignments.
+- Neither command changes the source files or grants transfer rights.

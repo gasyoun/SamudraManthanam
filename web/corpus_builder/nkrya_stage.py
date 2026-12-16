@@ -34,6 +34,9 @@ HISTORIC = str.maketrans({"ѣ": "е", "і": "и", "ѳ": "ф", "ѵ": "и"})
 OLD_ORTHOGRAPHY = re.compile(r"[ѣіѳѵ]", re.IGNORECASE)
 DANDA = re.compile(r"[^।॥]+")
 BAD_CHAR = "\ufffd"
+CUE = re.compile(
+    r"^(?:…|\.{3})\s*[^.!?:;]{1,40}\s+сказал[аои]?\s*[:.]?$", re.IGNORECASE
+)
 
 
 REFERENCE = re.compile(r"(?:БхГ|BhG)\s+\d+\.\d+(?:-\d+)?")
@@ -225,6 +228,8 @@ def quarantine(sa, ru):
         return "ru_no_cyrillic"
     if BAD_CHAR in sa + ru:
         return "replacement_char"
+    if CUE.fullmatch(ru.strip()):
+        return "ru_cue_review"
     return None
 
 
