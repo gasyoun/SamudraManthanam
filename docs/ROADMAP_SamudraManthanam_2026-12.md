@@ -1,6 +1,6 @@
 # ROADMAP — SamudraManthanam (2026-12 window)
 
-_Created: 14-12-2026 · Last updated: 14-12-2026_
+_Created: 14-12-2026 · Last updated: 16-12-2026_
 
 _Dr. Mārcis Gasūns_
 
@@ -9,9 +9,9 @@ Programme view for the December 2026 `/ask-batch` tranche 2. Index:
 
 | Wave | Content | Gate / trigger | State |
 |---|---|---|---|
-| W1 | Signed-request gate verify/harden (H8790 surface) + `.ai_state` truth-pass (S-F1, S-F2) | queued handoff launched by a human | 🟡 queued |
+| W1 | Signed-request gate verify/harden (H8790 surface) + `.ai_state` truth-pass (S-F1, S-F2) | Verify refusal paths and cache invariants without granting any capability | 🟡 Verification pending |
 | W2 | Capability-bearing signed grant bridge (scholar tier) | separate human-gated wave (S-F1) | ⏸ human-gated |
-| Exec | H3552 risk-ranked review execution (already queued; S-F4 — no duplicate mint) | fleet lane launches the existing handoff | ⏸ queued upstream |
+| Exec | H3552 risk-ranked review (S-F4) | Review and inactive gate design merged in [#337](https://github.com/gasyoun/SamudraManthanam/pull/337); a completed review does not activate that gate | ✅ Executed 28-08-2026 |
 | Human | W5 НКРЯ outreach letters sent by MG (S-F3); agent follow-up after | MG sends (package voted 10/10) | ⏸ human step |
 
 Background facts the roadmap assumes (measured November–December 2026, see
