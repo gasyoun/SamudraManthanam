@@ -22,8 +22,11 @@
   `web/scripts/verify_display_order.py` reports `OK — rowid order is display
   order` (0 violations), where the production corpus of 744 151 rows has 11.
 
-  Not in this change: `web/corpus_builder/manifest/corpus-manifest.json` pins
-  this JSONL's sha256, so a corpus republish needs a manifest regeneration and
-  the OPS corpus-publish ladder before
-  `verify_display_order.py --db /opt/samudra/db/corpus.db --write` can record
-  the verdict on production.
+  The pinned manifest `web/corpus_builder/manifest/corpus-manifest.json`
+  (content_hash `sha256:8cf41b…`) was regenerated with
+  `corpus_manifest.py build --bundle-version 2026.11` and self-verifies
+  (rebuild → identical), keeping the corpus-gate pin honest.
+
+  Still to do on production: the OPS corpus-publish ladder, then
+  `verify_display_order.py --db /opt/samudra/db/corpus.db --write` to record
+  the verdict and enable the `/api/search` rowid fast path.
