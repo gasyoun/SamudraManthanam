@@ -23,14 +23,14 @@ the roadmap's Wave 9.2 mandates:
     singular/plural pseudo-duplicate dedup, e.g. апсара/апсары → апсары), so
     the sidecar's lemmas agree with the committed proper-name index.
 
-Stack provenance: 9.1 (`reports/RU_SIDE_TAGGER_BENCHMARK*verdict*.json`)
+Stack provenance: 9.1 (`reports/ru_tagger_benchmark_2026/verdict.json`,
+with a legacy fallback to `reports/RU_SIDE_TAGGER_BENCHMARK*verdict*.json`)
 names the stack for this layer. When the verdict is absent, undecided, or
-names a tagger that is not importable here, the **pymorphy deterministic
+names a tagger not implemented here, the **pymorphy deterministic
 default** applies (H6402 mission text). The estate's pymorphy is pymorphy3
 (H905) — same OpenCorpora dictionary family as the pymorphy2 the roadmap
 names, maintained; the chosen stack and its provenance are recorded in every
-emitted report (`stack`, `stack_src`) so the 9.1 verdict, when it lands,
-re-selects nothing silently.
+emitted report (`stack`, `stack_src`) so nothing is re-selected silently.
 
 Determinism (the export's byte-identical gate): pymorphy parse selection is
 tie-broken in `ru_morph` by `(-score, normal_form, str(tag))`; candidate
@@ -71,37 +71,30 @@ def resolve_stack(reports_dir=None):
     """(stack, provenance) — the 9.1 verdict names the tagger stack for 9.2;
     absent / undecided / unimportable → the pymorphy deterministic default.
 
-    Only stacks this repo can actually run are returned; anything else falls
+    Only implemented stacks are reported; anything else falls
     back with the reason recorded in the provenance string."""
     d = DEFAULT_REPORTS_DIR if reports_dir is None else reports_dir
-    if os.path.isdir(d):
-        for path in sorted(glob.glob(os.path.join(d, VERDICT_PATTERN))):
-            try:
-                with open(path, encoding='utf-8') as f:
-                    verdict = json.load(f)
-            except Exception:
-                continue
-            if not isinstance(verdict, dict):
-                continue
-            named = str(verdict.get('stack') or verdict.get('verdict') or
-                        verdict.get('winner') or '').lower()
-            if not named:
-                break  # an undecided verdict → default below
-            if 'deeppavlov' in named:
-                try:
-                    import deeppavlov  # noqa: F401
-                    return 'deeppavlov', '9.1 verdict %s' % path
-                except Exception as exc:
-                    return 'pymorphy3', (
-                        '9.1 verdict %s names DeepPavlov but it is not '
-                        'importable here (%s) — pymorphy deterministic '
-                        'default per H6402' % (path, exc))
-            if 'pymorphy' in named:
-                return 'pymorphy3', '9.1 verdict %s' % path
-            break  # unrecognized stack name → default below
-    return 'pymorphy3', ('9.1 verdict JSON not found (%s under %s) — pymorphy '
-                         'deterministic default per H6402 mission text'
-                         % (VERDICT_PATTERN, d))
+    files = [os.path.join(d, 'ru_tagger_benchmark_2026', 'verdict.json')]
+    files.extend(sorted(glob.glob(os.path.join(d, VERDICT_PATTERN))))
+    for path in files:
+        if not os.path.isfile(path):
+            continue
+        name = os.path.relpath(path, d).replace(os.sep, '/')
+        try:
+            with open(path, encoding='utf-8') as f:
+                verdict = json.load(f)
+        except (OSError, ValueError):
+            return 'pymorphy3', 'H6402 default: unreadable verdict %s' % name
+        if not isinstance(verdict, dict):
+            continue
+        named = str(verdict.get('stack_for_9_2') or verdict.get('stack') or
+                    verdict.get('verdict') or verdict.get('winner') or '').lower()
+        if named in ('pymorphy', 'pymorphy3'):
+            return 'pymorphy3', '9.1 verdict %s' % name
+        # RuAnnotator.tag always calls ru_morph.tag_token. An importable
+        # package is not a running tagger, so never mislabel its output.
+        return 'pymorphy3', 'H6402 default: unsupported or empty verdict %s' % name
+    return 'pymorphy3', 'H6402 default: 9.1 verdict JSON not found'
 
 
 class RuAnnotator:

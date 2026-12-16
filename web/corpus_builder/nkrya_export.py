@@ -12,8 +12,8 @@ timestamp-free artifacts per source:
   2. **TMX 1.4b** (one <tu> per pair, tuv xml:lang="ru"/"sa")
   3. **TSV** (group_id, sa_iast, sa_slp1, ru, flags)
 
-The alignment is already solved upstream (ALIGNMENT_SPEC.md): one `group` =
-Sanskrit verse + its Russian translation siblings. This module is a pure
+The upstream alignment (ALIGNMENT_SPEC.md) links blocks, not necessarily
+individual sentences. For duplicate/placeholder screening use nkrya_stage.py. This module is a pure
 consumer -- no aligner, no HTML re-parse, no LLM, no clock inside the artifact,
 so the same JSONL yields byte-identical output.
 
@@ -43,7 +43,7 @@ per-translator clearance (/publish-safety-check).
 parallel-corpus meta field names since H5281 -- see NKRYA_HEADER_FIELDS):
   * Root <document corpus="parallel" subcorpus="sanskrit-russian"> with a
     <header> of НКРЯ meta fields and a <body> of alignment units.
-  * One alignment unit = <para id=GROUP align="1-1">, holding exactly two <se>
+  * One block = <para id=GROUP unit="block">, holding exactly two <se>
     (sentence/segment) children: the Sanskrit se first, then the Russian se
     (source-before-target, the НКРЯ convention for a source-language corpus).
   * Sanskrit se: <se lang="san" script="iast" slp1="SLP1">IAST</se> -- the
@@ -310,7 +310,7 @@ def nkrya_xml(slug, pairs, meta, inline_ana=False, dcs=None):
         import ru_morph as ru_mod
     for p in pairs:
         flags = ' flags=%s' % quoteattr(','.join(p['flags'])) if p['flags'] else ''
-        out.append('    <para id=%s align="1-1"%s>\n' % (quoteattr(p['group']), flags))
+        out.append('    <para id=%s unit="block"%s>\n' % (quoteattr(p['group']), flags))
         sa_body, ru_body = escape(p['sa_iast']), escape(p['ru'])
         sa_attr = ''
         if inline_ana:
@@ -931,7 +931,8 @@ def main(argv=None):
         if HERE not in sys.path:
             sys.path.insert(0, HERE)
         from sanskritisms.extract import discover_ru_sources
-        slugs = discover_ru_sources()
+        # Raw ingest intermediates are not additional editions.
+        slugs = [s for s in discover_ru_sources() if not s.endswith(('.raw', '.sanskrit'))]
     elif a.all_pilot:
         slugs = PILOT_SOURCES
     elif a.showcase:

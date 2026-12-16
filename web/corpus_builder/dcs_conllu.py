@@ -185,6 +185,9 @@ class DcsConllu:
 
     @staticmethod
     def _files_for(slug, dcs_dir):
+        # --showcase and --all-ru include books outside the indexed pilot.
+        if slug not in DCS_CONLLU_GLOBS:
+            return []
         sub, infix = DCS_CONLLU_GLOBS[slug]
         return sorted(glob.glob(os.path.join(dcs_dir, sub, '*' + infix + '*.conllu')))
 
