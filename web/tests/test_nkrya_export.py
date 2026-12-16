@@ -123,6 +123,7 @@ def test_fixture_xml_wellformed(fixture_jsonl, tmp_path):
     paras = xroot.findall("./body/para")
     assert len(paras) == report["pairs"] == 2
     for para in paras:
+        assert para.get("unit") == "block" and "align" not in para.attrib
         ses = para.findall("se")
         assert len(ses) == 2
         assert ses[0].get("lang") == nx.LANG_SA_XML
@@ -574,10 +575,11 @@ def _annotator():
     return RuAnnotator()
 
 
-def test_ru_annotate_stack_fallback():
+def test_ru_annotate_stack_fallback(tmp_path):
     """No 9.1 verdict JSON in reports/ → the pymorphy deterministic default,
     with the provenance recorded (never a silent stack pick)."""
-    ann = _annotator()
+    from ru_annotate import RuAnnotator
+    ann = RuAnnotator(reports_dir=str(tmp_path))
     assert ann.stack == 'pymorphy3'
     assert 'H6402' in ann.stack_src
 
@@ -694,7 +696,8 @@ def test_export_ru_anno_report_stats(fixture_jsonl, tmp_path):
                               meta_dir=str(tmp_path), write=True,
                               with_ru_annotate=True)
     s = report
-    assert s["ru_anno_stack"] == "pymorphy3" and "H6402" in s["ru_anno_stack_src"]
+    from ru_annotate import resolve_stack
+    assert (s["ru_anno_stack"], s["ru_anno_stack_src"]) == resolve_stack()
     assert s["ru_anno_pymorphy_available"] is True
     assert s["ru_anno_groups"] == 3 and s["ru_anno_groups_annotated"] == 3
     assert s["ru_anno_empty_side_groups"] == 0
