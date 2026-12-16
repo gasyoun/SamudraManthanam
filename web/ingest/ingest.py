@@ -74,6 +74,27 @@ async def _validate_jsonl_ingest(db):
         )
         raise ValueError(f"JSONL ingest validation failed: duplicate canonical_id rows: {sample}")
 
+    # `line_num` is the row's ordinal identity inside a source: it is the
+    # reader anchor (`id="L{line_num}"`), the legacy ordinal half of a
+    # canonical reference, and the display-order sort key. A source whose
+    # JSONL restarts its `seq` (one counter per skandha/file, concatenated
+    # later) produces duplicate ordinals: the reader interleaves the blocks
+    # and the anchors collide. Refuse rather than publish a scrambled work.
+    async with db.execute(
+        "SELECT source_id, line_num, COUNT(*) AS n "
+        "FROM corpus_lines "
+        "GROUP BY source_id, line_num "
+        "HAVING n > 1 "
+        "LIMIT 10"
+    ) as cursor:
+        dup_ordinals = await cursor.fetchall()
+    if dup_ordinals:
+        sample = ", ".join(
+            f"source_id={row[0]} line_num={row[1]!r} count={row[2]}"
+            for row in dup_ordinals
+        )
+        raise ValueError(f"JSONL ingest validation failed: duplicate (source_id, line_num) rows: {sample}")
+
     async with db.execute(
         "SELECT s.filename "
         "FROM sources s "
