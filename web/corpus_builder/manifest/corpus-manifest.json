@@ -1,7 +1,7 @@
 {
   "build": {
     "generator": "corpus_manifest/1",
-    "revision": "45a072a041603e2a0b3e23d82d6cc29b35bf6646"
+    "revision": "feaa4e08665f3e92e87b7a07c8712f5de81c3597"
   },
   "bundle": {
     "bundle_version": "2026.11",
@@ -1441,12 +1441,12 @@
       },
       {
         "canonical": {
-          "bytes": 34401609,
+          "bytes": 34442363,
           "first_canonical_id": "devibhagavata-purana:1.001.001#sa",
           "last_canonical_id": "devibhagavata-purana:12.014.031.comm1",
           "path": "corpus_builder/jsonl/devibhagavata-purana.jsonl",
           "record_count": 37984,
-          "sha256": "f080c3a95c9ef6e79c1bf90e56d69eed3a15e739c03e880f83669d302a0570c3"
+          "sha256": "33fb8d58e46b36c0697eee299cc4bfbb255da67567fcc60e73a3cc63b475c35d"
         },
         "filename": "devibhagavata-purana.html",
         "provenance": "canonical JSONL devibhagavata-purana.jsonl",
@@ -3556,11 +3556,11 @@
       }
     ],
     "totals": {
-      "canonical_bytes": 717202986,
+      "canonical_bytes": 717243740,
       "record_count": 744151,
       "source_count": 235
     }
   },
-  "content_hash": "sha256:bfa492bea6618df81309a9778e4eb9f17137d3cb60796e9b47809c2bc69b3b83",
+  "content_hash": "sha256:8cf41b2ce8f01944e6be6abe41cb83e8eed76242d30c97b6140f717e9c5b56da",
   "schema_version": 1
 }
