@@ -272,6 +272,32 @@ cp /opt/samudra/db/backups/corpus_YYYYMMDD_HHMMSS.db /opt/samudra/db/corpus.db
 Full detail: [DEPLOYMENT.md § Ongoing corpus publish](https://github.com/gasyoun/SamudraManthanam/blob/main/DEPLOYMENT.md#ongoing-corpus-publish)
 and § Rollback a corpus publish.
 
+### Display-order flag (`corpus_meta.display_order_rowid`)
+
+`/api/search` can return the first 50 rows in display order by walking the FTS
+table in rowid order (measured 17 ms) instead of sorting every match in a temp
+B-tree (measured ~1.5 s at 237k matches on a 1.5M-line corpus). That is only
+equivalent when rowid order *is* display order, so the app never assumes it:
+`ingest` verifies each corpus it builds and records the verdict as
+`corpus_meta.display_order_rowid=1`; any other value keeps the exact sorted
+query. `corpus_meta` is rewritten wholesale on every publish, so a rebuild can
+never inherit a stale verdict.
+
+For a corpus built before this check existed (or after any manual
+`corpus_lines` mutation), run once on the box:
+
+```bash
+# dry run first: prints rows checked, violations, first violation
+/opt/samudra/venv/bin/python /opt/samudra/repo/web/scripts/verify_display_order.py \
+  --db /opt/samudra/db/corpus.db
+
+# record the verdict (clears the flag instead if the check fails)
+/opt/samudra/venv/bin/python /opt/samudra/repo/web/scripts/verify_display_order.py \
+  --db /opt/samudra/db/corpus.db --write
+```
+
+No restart is needed: the flag is read per request. `--clear` removes it.
+
 ---
 
 ## DB backups (cron)

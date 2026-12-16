@@ -297,6 +297,23 @@ async def ingest(
     await db.executemany("INSERT INTO corpus_meta (key, value) VALUES (?, ?)", meta)
     await db.commit()
 
+    # Record whether rowid order is display order (app/services/display_order.py).
+    # Ingest writes sources in sort_order and lines in line_num order, so this
+    # normally passes and lets /api/search take its rowid fast path; it is
+    # verified rather than assumed because a partial re-ingest can break it, and
+    # corpus_meta was just rewritten, so a stale verdict cannot survive a build.
+    from app.services.display_order import verify as verify_display_order
+
+    order_report = await verify_display_order(db, write=True)
+    print(
+        "Display order: "
+        + ("rowid order verified" if order_report["ok"] else "NOT in rowid order")
+        + f" ({order_report['rows']} rows, {order_report['violations']} violations, "
+        f"{order_report['unknown_sources']} rows with unknown source) "
+        "-> /api/search uses the "
+        + ("fast rowid path" if order_report["ok"] else "exact sorted query")
+    )
+
     print(f"Ingestion complete. Corpus Version: {version}")
     await db.close()
 

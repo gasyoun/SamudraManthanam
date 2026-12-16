@@ -13,6 +13,11 @@ from app.services.regex_executor import (
     BoundedRegexExecutor,
     ScanStats,
 )
+from app.services.display_order import (
+    display_order_matches_rowid,
+    sort_by_display_order,
+    source_sort_orders,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +61,15 @@ async def search_plain(db: aiosqlite.Connection, query: str, case_sensitive: boo
         sql_limit = limit
     params.append(sql_limit)
 
+    # Rowid order is display order only when the corpus layout was verified
+    # (app/services/display_order.py). Unverified corpora keep the exact
+    # sorted query: same rows, same order, just slower.
+    order_by = (
+        "cl.rowid"
+        if await display_order_matches_rowid(db)
+        else "s.sort_order, cl.line_num"
+    )
+
     # s.slug / cl.canonical_id are the canonical half of every result's identity
     # (H1925, Lane B B2). They ride along with the ordinal fields rather than
     # replacing them — see app/canonical_refs.py for why the ordinals alone
@@ -68,7 +82,7 @@ async def search_plain(db: aiosqlite.Connection, query: str, case_sensitive: boo
         JOIN sources s ON cl.source_id = s.id
         WHERE corpus_lines MATCH ?
         {source_filter}
-        ORDER BY s.sort_order, cl.line_num
+        ORDER BY {order_by}
         LIMIT ?
     """
 
@@ -114,6 +128,11 @@ async def search_regex(db: aiosqlite.Connection, pattern: str, case_sensitive: b
     syntax, over-long, too many, or no timeout-capable engine installed) so the
     route can answer with a stable error instead of an empty result set that
     looks like a legitimate "no hits".
+
+    Ordering: the scan runs in FTS rowid order and the returned list is sorted
+    into display order (``sources.sort_order``, ``line_num``) afterwards. When a
+    pattern matches more than ``limit`` lines, which ``limit`` lines survive is
+    therefore decided by rowid order, not display order.
     """
     # Handle multi-line patterns
     patterns = [p.strip() for p in pattern.split('\n') if p.strip()]
@@ -131,6 +150,11 @@ async def search_regex(db: aiosqlite.Connection, pattern: str, case_sensitive: b
         source_filter = f"WHERE source_id IN ({','.join('?'*len(source_ids))})"
         params.extend(source_ids)
 
+    # No ORDER BY on purpose: the regex path scans the whole corpus, so the
+    # sort would be a full temp B-tree over every row *before* the first row
+    # is even yielded to the deadline loop below. The FTS table already yields
+    # rowid order, and the display order is restored over the capped result
+    # list before return.
     sql = f"""
         SELECT cl.source_id, s.title as source_title, s.filename as source_filename,
                s.slug as source_slug, cl.canonical_id,
@@ -138,20 +162,22 @@ async def search_regex(db: aiosqlite.Connection, pattern: str, case_sensitive: b
         FROM corpus_lines cl
         JOIN sources s ON cl.source_id = s.id
         {source_filter}
-        ORDER BY s.sort_order, cl.line_num
     """
 
     results = []
     start_time = time.time()
     stats = ScanStats()
+    source_order = await source_sort_orders(db)
 
     async with db.execute(sql, params) as cursor:
         # H3614: fetch in batches. Row-by-row `async for` pays one aiosqlite
         # thread hop per row — measured ~1.2 s for a 3.6k-row source, most of
         # the H1926 hard deadline spent on transport rather than matching, so
         # any scheduling hiccup tripped the deadline and truncated results.
-        # Batched fetchmany keeps the identical visit order, stats, budget and
-        # deadline semantics while cutting the hop count by the batch factor.
+        # Batched fetchmany keeps the identical stats, budget and deadline
+        # semantics while cutting the hop count by the batch factor. Rows now
+        # arrive in FTS rowid order (no pre-sort); the display order is
+        # restored over the capped result list before return.
         while True:
             batch = await cursor.fetchmany(256)
             if not batch:
@@ -178,4 +204,7 @@ async def search_regex(db: aiosqlite.Connection, pattern: str, case_sensitive: b
             ):
                 break
 
-    return {"results": results, "search_metadata": stats.as_metadata()}
+    return {
+        "results": sort_by_display_order(results, source_order),
+        "search_metadata": stats.as_metadata(),
+    }
