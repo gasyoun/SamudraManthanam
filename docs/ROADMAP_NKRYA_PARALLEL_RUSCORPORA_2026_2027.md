@@ -1,6 +1,6 @@
 # НКРЯ / ruscorpora.ru export roadmap — nkrya-parallel (2026–2027)
 
-_Created: 11-07-2026 · Last updated: 10-10-2026 (W9 added same day)_
+_Created: 11-07-2026 · Last updated: 16-12-2026 (W9 added 10-10-2026)_
 
 Scale the [nkrya-parallel](https://github.com/gasyoun/SamudraManthanam/tree/main/nkrya-parallel) subsystem from E. A. Rubanova's 2020 HSE ВКР pilot to an export pipeline covering every running-text source of the Samudra Manthanam corpus (published at [samskrtam.ru/parallel-corpus](https://samskrtam.ru/parallel-corpus/), 123 texts), and deliver a package ready to enter the Russian National Corpus ([ruscorpora.ru](https://ruscorpora.ru)) as the Sanskrit member of the parallel-corpus module. Authored from a `/roadmap-interview` session (audit + 2 interview rounds, 8 rulings), Fable 5 (`claude-fable-5`), 11-07-2026.
 
@@ -99,20 +99,20 @@ Run the triple exporter across all 137 running-text sources; emit the per-text r
 
 **Remaining MG gate before the letter package is final:** the 10-card showcase-bibliography viza [nkrya_showcase_bib_10](https://gasyoun.github.io/vote/sheets/nkrya_showcase_bib_10.html) (~5 мин; verdicts → `nkrya_showcase_bib.json` + showcase rebuild — MG ruled 10-10 to vote it now).
 
-### Wave 6 — НКРЯ metadata field documentation residual (queued 10-10-2026; the remap itself SHIPPED by H5281)
+### Wave 6 — НКРЯ metadata field documentation residual (merged 18-10-2026, [#409](https://github.com/gasyoun/SamudraManthanam/pull/409); the remap itself shipped under H5281)
 
-The 23-09 API probe established НКРЯ's real parallel-metadata fields (`translator`, `authors_all`, `created`, `date_trans`, `lang_orig`, `sphere`, `headers_all`) — and H5281 already remapped [`nkrya_export.py`](https://github.com/gasyoun/SamudraManthanam/blob/main/web/corpus_builder/nkrya_export.py) to them the same week (v0.2.0: `NKRYA_HEADER_FIELDS`, mapping comment ~l.249; RIGHTS_TABLE translator coverage 130/131; old names gone from XML headers + TMX props). What this wave still owes, per Arkhangelskiy's documentation demand: the old→new mapping table **promoted from the code comment into a new `nkrya-parallel/export/README.md`** (export layout, three emitters, field mapping, НКРЯ provenance of the names), plus a one-pass audit that no emitter path (TSV, sanskritisms index, showcase builder) still writes a guessed name. The full 131-source re-export stays in the W5 iteration. Executor: Sonnet 5 (`claude-sonnet-5`), effort trivial. **Queued: [H6370](https://github.com/gasyoun/Uprava/blob/main/handoffs/H6370-Sonnet_SamudraManthanam_nkrya-w6-nkrya-field-remap_10.10.26.md) (rescoped 10-10 at mint-verification: the remap half was a duplicate of shipped H5281; the documentation residual kept).**
+**Delivered 18-10-2026.** [#409](https://github.com/gasyoun/SamudraManthanam/pull/409) documents the НКРЯ parallel metadata field mapping and exporter layout in the [export README](https://github.com/gasyoun/SamudraManthanam/blob/main/nkrya-parallel/export/README.md). This closes the documentation follow-up to the earlier remap. It does not establish a new full-source release.
 
-### Wave 7 — CoNLL-U emitter, DCS path B (queued 10-10-2026)
+### Wave 7 — CoNLL-U emitter, DCS path B (merged 08-11-2026, [#427](https://github.com/gasyoun/SamudraManthanam/pull/427))
 
-Fourth emitter in `nkrya_export.py`: Sanskrit-side morphology from the DCS crosswalk (path B, CC BY 4.0) serialized as CoNLL-U — UPOS + lemma + feats per token, **sandhi modeled as multiword-token range rows** (sandhied surface = the range row, desandhied words = interior rows; the W2 three-tier crosswalk maps directly). Coverage stays honest: only DCS-covered lines (MBh full, Rām partial by construction — the W2 finding). Stdlib-only CoNLL-U validator + tests + a lemma-coverage report per source. Positions the corpus for the UD ecosystem ([UD_Sanskrit-Vedic](https://universaldependencies.org) covers Vedic only, ~4k sentences; Classical Sanskrit is the open gap) and gives MT consumers ready input; official UD inclusion is a follow-up decision after A41, not part of this wave. A41's data section gains the format. Executor: Opus 5.5 (`claude-opus-5-5`), effort hard. **Queued: [H6371](https://github.com/gasyoun/Uprava/blob/main/handoffs/H6371-Opus_SamudraManthanam_nkrya-w7-conllu-dcs-morph-emitter_10.10.26.md).**
+**Delivered 08-11-2026.** [#427](https://github.com/gasyoun/SamudraManthanam/pull/427) adds the CoNLL-U emitter from the DCS crosswalk (path B, CC BY 4.0). Sandhi is represented by multiword-token range rows; the component words carry lemma, UPOS and features. Coverage is limited to matched DCS material. Official UD inclusion remains a separate decision.
 
 ### Wave 8 — Fold the 121 post-report sources, re-freeze v1.1.0, re-deposit (queued 10-10-2026, ruling 11)
 
 MG ruled 10-10 to **fold** (not formally exclude) the 121 post-report extras (199,379 records): rights + validation pass over each (per-source counts, empty-side, credit/translator extraction into the rights-table form, `meta.json` classification); `conversion_report.json` regeneration to the full 269-file / ≈774k-record frame; release-envelope re-pin (new version, sha256 lf-canonical, `envelope_check.py` PASS incl. negative control); Zenodo re-deposit as a new version under the concept DOI (stored deposit credentials, H2611 precedent); `CITATION.cff` version bump; A41 §3.1/§11 rewrite from «fold-or-exclude» to the fold verdict (manuscript edits route to the private paper-repo lane — the A41 file lives there since the paper-priv sweep). Sequencing: lands **before** the A41 freeze — this was the largest open freeze-time decision. Byte-stability discipline: the v1.0.0 frame is untouched; the fold is an additive, versioned deposit. Executor: Opus 5.5 (`claude-opus-5-5`), effort hard. **Queued: [H6372](https://github.com/gasyoun/Uprava/blob/main/handoffs/H6372-Opus_SamudraManthanam_nkrya-w8-fold-121-extras-refreeze_10.10.26.md).**
 
 
-### Wave 9 — Русская сторона без НКРЯ: бенчмарк таггеров + собственный слой разметки (queued 10-10-2026, ruling 13)
+### Wave 9 — Русская сторона без НКРЯ: бенчмарк таггеров + собственный слой разметки (merged 08-11-2026, ruling 13)
 
 MG ruled 10-10 («mint to do better on our side, without NKRYA help»): the Russian-side axis stops being «отдаётся плоской, их пайплайн разметит». Two units:
 
@@ -120,7 +120,7 @@ MG ruled 10-10 («mint to do better on our side, without NKRYA help»): the Russ
 
 **9.2 Annotation layer.** A Russian-side per-text sidecar in the W7 pattern: lemma/POS/morph per token from the 9.1-verdict stack (pymorphy2 default if undecided), with санскритизм-lexicon overrides and normalized name-index forms from W3. Deterministic; CI gates: round-trip byte-stability, per-source coverage report, zero empty sides; bulk output gitignored (in-copyright), committed = validators + counts + sample metadata. The corpus becomes self-sufficient on the Russian side (lemma layer searchable on samskrtam.ru later; MT consumers get both sides annotated) — НКРЯ's own pipeline stays theirs to run or ignore.
 
-Executor: Opus 5.5 (`claude-opus-5-5`), effort hard (both units). **Queued: [H6401](https://github.com/gasyoun/Uprava/blob/main/handoffs/H6401-Opus_SamudraManthanam_nkrya-w9-1-ru-tagger-benchmark_10.10.26.md) (9.1), [H6402](https://github.com/gasyoun/Uprava/blob/main/handoffs/H6402-Opus_SamudraManthanam_nkrya-w9-2-ru-annotation-layer_10.10.26.md) (9.2, runs after 9.1's verdict).**
+**Delivered 08-11-2026.** W9.1, RU-side benchmark (H6401), merged in [#426](https://github.com/gasyoun/SamudraManthanam/pull/426); W9.2, per-text annotation sidecar (H6402), merged in [#428](https://github.com/gasyoun/SamudraManthanam/pull/428). These are separate from the external НКРЯ publication track.
 
 ## 5. Non-goals (considered, ruled out)
 
@@ -144,6 +144,6 @@ Executor: Opus 5.5 (`claude-opus-5-5`), effort hard (both units). **Queued: [H64
 
 ## 7. Tracking
 
-Handoffs: [H753](https://github.com/gasyoun/Uprava/blob/main/handoffs/archive/H753-Sonnet_SamudraManthanam_nkrya-wave0-land-thesis-site_11.07.26.md) (W0), [H754](https://github.com/gasyoun/Uprava/blob/main/handoffs/archive/H754-Opus_SamudraManthanam_nkrya-wave1-pilot-triple-export_11.07.26.md) (W1); W2–W5 handoffs are minted when their blockers clear. Human rows live in [Uprava/GTD_NEXT_ACTIONS.md](https://github.com/gasyoun/Uprava/blob/main/GTD_NEXT_ACTIONS.md). Paper: A41 (private paper repo since the paper-priv sweep, PR #383; dataset DOI [10.5281/zenodo.22149933](https://doi.org/10.5281/zenodo.22149933)). Sibling roadmap (web platform, distinct workstream): [ROADMAP_2026_H2_DH_MOBILE.md](https://github.com/gasyoun/SamudraManthanam/blob/main/ROADMAP_2026_H2_DH_MOBILE.md). W6–W8 queued handoffs (minted 10-10-2026, 🟡 queued, nothing executed): [H6370](https://github.com/gasyoun/Uprava/blob/main/handoffs/H6370-Sonnet_SamudraManthanam_nkrya-w6-nkrya-field-remap_10.10.26.md) (W6), [H6371](https://github.com/gasyoun/Uprava/blob/main/handoffs/H6371-Opus_SamudraManthanam_nkrya-w7-conllu-dcs-morph-emitter_10.10.26.md) (W7), [H6372](https://github.com/gasyoun/Uprava/blob/main/handoffs/H6372-Opus_SamudraManthanam_nkrya-w8-fold-121-extras-refreeze_10.10.26.md) (W8).
+Evidence for the recent waves: [metadata documentation](https://github.com/gasyoun/SamudraManthanam/pull/409), [CoNLL-U export](https://github.com/gasyoun/SamudraManthanam/pull/427), [tagger benchmark](https://github.com/gasyoun/SamudraManthanam/pull/426), [annotation sidecars](https://github.com/gasyoun/SamudraManthanam/pull/428). A subsequent W8 deposit is not verified here. Earlier dataset: [DOI 10.5281/zenodo.22149933](https://doi.org/10.5281/zenodo.22149933). The [web-platform roadmap](https://github.com/gasyoun/SamudraManthanam/blob/main/ROADMAP_2026_H2_DH_MOBILE.md) is a separate workstream.
 
 _Dr. Mārcis Gasūns_

@@ -1,8 +1,10 @@
 # SamudraManthanam OxAlpha code-review roadmap
 
-_Created: 26-08-2026 · Last updated: 26-08-2026_
+_Created: 26-08-2026 · Last updated: 16-12-2026_
 
-Owner: H3552 (OxAlpha) — SamudraManthanam 30-day risk-ranked code review and future independent review gate; intended executor OxAlpha (x-preview-f-free).
+> **Truth-pass 16-12-2026.** The retrospective report and inactive gate design landed. The JS permalink issue was parked, not fixed by that merge. Evidence: [#337](https://github.com/gasyoun/SamudraManthanam/pull/337).
+
+Original review plan (H3552): SamudraManthanam 30-day risk-ranked code review and future independent review gate.
 
 ## Wave 0 — adapter
 
