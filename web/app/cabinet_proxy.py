@@ -38,6 +38,12 @@ caller by a shared cache.
 The HMAC message is deliberately the three contract fields and not the path:
 the assertions this gate accepts do not grant a capability, so path binding
 would add no protection here.  Replay is bounded by the timestamp window.
+
+Refusal observability is limited to the fixed reason codes below.  Each
+refusal increments an in-process counter for its code; ops can read a snapshot
+with :func:`get_refusal_counts` (and the warning log line carries the code
+only).  No header value, secret, user reference, timestamp or signature ever
+enters the counters or the log.
 """
 
 from __future__ import annotations
@@ -46,6 +52,7 @@ import hashlib
 import hmac
 import logging
 import re
+import threading
 import time
 
 from fastapi import Request
@@ -86,6 +93,46 @@ REASON_BAD_USER_REF = "bad_user_ref"
 REASON_BAD_TIMESTAMP = "bad_timestamp"
 REASON_STALE_TIMESTAMP = "stale_timestamp"
 REASON_BAD_SIGNATURE = "bad_signature"
+
+#: The complete fixed vocabulary of refusal reason codes.  Only these keys can
+#: ever appear in the ops counters or the refusal log.
+REFUSAL_REASONS = (
+    REASON_BAD_MARKER,
+    REASON_SECRET_UNCONFIGURED,
+    REASON_BAD_USER_REF,
+    REASON_BAD_TIMESTAMP,
+    REASON_STALE_TIMESTAMP,
+    REASON_BAD_SIGNATURE,
+)
+
+_REFUSAL_COUNTS = {reason: 0 for reason in REFUSAL_REASONS}
+_REFUSAL_COUNTS_LOCK = threading.Lock()
+
+
+def _record_refusal(reason: str) -> int:
+    """Increment one fixed reason-code counter and return its new value."""
+    with _REFUSAL_COUNTS_LOCK:
+        _REFUSAL_COUNTS[reason] += 1
+        return _REFUSAL_COUNTS[reason]
+
+
+def get_refusal_counts() -> dict[str, int]:
+    """Return a snapshot of the fixed-code refusal counters for ops/tests.
+
+    The snapshot is keyed only by :data:`REFUSAL_REASONS`; it never contains a
+    header value, secret, user reference, timestamp or signature.  Counters
+    are per-process (the app runs multiple uvicorn workers), matching the
+    per-worker log lines operators already aggregate.
+    """
+    with _REFUSAL_COUNTS_LOCK:
+        return dict(_REFUSAL_COUNTS)
+
+
+def reset_refusal_counts() -> None:
+    """Zero the fixed-code counters (test isolation / ops diagnostics)."""
+    with _REFUSAL_COUNTS_LOCK:
+        for reason in _REFUSAL_COUNTS:
+            _REFUSAL_COUNTS[reason] = 0
 
 
 def _now() -> int:
@@ -210,6 +257,7 @@ async def cabinet_proxy_guard(request: Request, call_next):
             # Fixed reason code only: never the ref, timestamp, signature or
             # secret.  The caller still gets the same generic 403 for every
             # failure, so this log detail is not an oracle.
+            _record_refusal(reason)
             logger.warning("cabinet proxy request refused: %s", reason)
             return _forbidden()
         verified = True
