@@ -19,11 +19,12 @@ filters it) for sanskritism tokens; a <=500-token hand-adjudicated slice
 covering both sanskritism and general tokens.
 
 Usage (from repo root):
-  python web/corpus_builder/ru_tagger_benchmark.py run --out reports/ru_tagger_benchmark_2026
-      # sample + tag + layer-match; writes tokens.csv + adjudication_dump.csv
-  python web/corpus_builder/ru_tagger_benchmark.py score --dir reports/ru_tagger_benchmark_2026 --verdicts FILE
-      # requires explicit 0/1 judgments for both systems on each expected ID
-      # before numbers.json or verdict.json is written
+  python web/corpus_builder/ru_tagger_benchmark.py run --out NEW_DIR
+      # samples/tags, writes tokens.csv + adjudication_dump.csv + score_identity.json
+      # record the printed identity SHA-256 with the hand-adjudication receipt
+  python web/corpus_builder/ru_tagger_benchmark.py score --dir NEW_DIR --verdicts FILE \
+      --identity-sha256 RECORDED_SHA256
+      # before writing results, verify input identity and explicit 0/1 judgments
   python web/corpus_builder/ru_tagger_benchmark.py selfcheck
       # sampling + overlay determinism gate (runs the pipeline twice)
 
@@ -34,6 +35,7 @@ quote density only, no running-text bulk.
 import argparse
 import csv
 import hashlib
+import io
 import json
 import math
 import os
@@ -200,6 +202,29 @@ def write_csv(path, rows, fields):
             w.writerow({k: r.get(k, '') for k in fields})
 
 
+SCORE_IDENTITY_NAME = 'score_identity.json'
+SCORE_IDENTITY_SCHEMA = 'ru_tagger_score_identity.v1'
+SCORE_INPUT_NAMES = ('tokens.csv', 'adjudication_dump.csv')
+SCORE_SHARED_FIELDS = ('source', 'token', 'pym_lemma', 'pym_pos', 'layer_lemmas')
+
+
+def _sha256(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _write_score_identity(report_dir):
+    # Freeze the files emitted by this run, never create a receipt during scoring.
+    files = {}
+    for name in SCORE_INPUT_NAMES:
+        with open(os.path.join(report_dir, name), 'rb') as f:
+            files[name] = _sha256(f.read())
+    payload = {'schema': SCORE_IDENTITY_SCHEMA, 'files': files}
+    raw = (json.dumps(payload, sort_keys=True, indent=2) + '\n').encode('utf-8')
+    with open(os.path.join(report_dir, SCORE_IDENTITY_NAME), 'wb') as f:
+        f.write(raw)
+    return _sha256(raw)
+
+
 def cmd_run(args):
     ctx = build_ctx()
     rows = tag_rows(sample_tokens(ctx), ctx)
@@ -222,6 +247,7 @@ def cmd_run(args):
         'token_id', 'source', 'token', 'prev_token', 'next_token',
         'pym_lemma', 'pym_pos', 'layer_lemmas',
     ])
+    identity_sha256 = _write_score_identity(out)
     digest = hashlib.md5('\n'.join(
         r['token_id'] + '|' + r['token'] + '|' + r['pym_lemma'] + '|' + r['overlay_lemma']
         for r in rows).encode('utf-8')).hexdigest()
@@ -230,6 +256,7 @@ def cmd_run(args):
           % (len(rows), n_sans, len(SOURCES)))
     print('adjudication slice: %d rows -> %s' % (len(adj), os.path.join(out, 'adjudication_dump.csv')))
     print('sample digest: %s' % digest)
+    print('score identity SHA-256: %s' % identity_sha256)
     return 0
 
 
@@ -237,10 +264,46 @@ class ScoreInputError(ValueError):
     """A score input is missing, malformed, or not the expected review slice."""
 
 
-def _read_score_csv(path, required_columns):
-    by_id = {}
+def _read_score_bytes(path):
     try:
-        with open(path, encoding='utf-8-sig', newline='') as f:
+        with open(path, 'rb') as f:
+            return f.read()
+    except OSError as exc:
+        raise ScoreInputError(f'{path}: {exc.strerror or exc}') from exc
+
+
+def _read_frozen_score_inputs(report_dir, expected_sha256):
+    manifest_path = os.path.join(report_dir, SCORE_IDENTITY_NAME)
+    raw_manifest = _read_score_bytes(manifest_path)
+    if _sha256(raw_manifest) != expected_sha256:
+        raise ScoreInputError(f'{manifest_path}: does not match the recorded identity SHA-256')
+    try:
+        manifest = json.loads(raw_manifest)
+    except ValueError as exc:
+        raise ScoreInputError(f'{manifest_path}: invalid score identity JSON') from exc
+
+    if not isinstance(manifest, dict) or manifest.get('schema') != SCORE_IDENTITY_SCHEMA:
+        raise ScoreInputError(f'{manifest_path}: unsupported score identity schema')
+    files = manifest.get('files')
+    if not isinstance(files, dict) or set(files) != set(SCORE_INPUT_NAMES):
+        raise ScoreInputError(f'{manifest_path}: expected exactly the token and dump digests')
+
+    frozen = {}
+    for name in SCORE_INPUT_NAMES:
+        path = os.path.join(report_dir, name)
+        raw = _read_score_bytes(path)
+        if _sha256(raw) != files[name]:
+            raise ScoreInputError(f'{path}: SHA-256 does not match the frozen score identity')
+        frozen[name] = raw
+    return frozen
+
+
+def _read_score_csv(path, required_columns, raw=None):
+    by_id = {}
+    if raw is None:
+        raw = _read_score_bytes(path)
+    try:
+        with io.StringIO(raw.decode('utf-8-sig'), newline='') as f:
             reader = csv.DictReader(f, strict=True)
             header = reader.fieldnames or []
             missing_columns = sorted(set(required_columns) - set(header))
@@ -258,8 +321,6 @@ def _read_score_csv(path, required_columns):
                 if token_id in by_id:
                     raise ScoreInputError(f'{path}:{line}: duplicate token_id {token_id!r}')
                 by_id[token_id] = row
-    except OSError as exc:
-        raise ScoreInputError(f'{path}: {exc.strerror or exc}') from exc
     except (csv.Error, UnicodeError) as exc:
         raise ScoreInputError(f'{path}: invalid CSV: {exc}') from exc
     return by_id
@@ -279,11 +340,12 @@ def _require_exact_coverage(path, expected, observed):
         )
 
 
-def _load_score_inputs(report_dir, verdict_path):
+def _load_score_inputs(report_dir, verdict_path, expected_sha256):
+    frozen = _read_frozen_score_inputs(report_dir, expected_sha256)
     tokens_path = os.path.join(report_dir, 'tokens.csv')
-    tokens = _read_score_csv(tokens_path, (
-        'token_id', 'source', 'is_sanskritism', 'pym_lemma', 'layer_lemmas',
-    ))
+    tokens = _read_score_csv(
+        tokens_path, ('token_id', 'is_sanskritism', *SCORE_SHARED_FIELDS), frozen['tokens.csv'],
+    )
     typed_tokens = []
     for token_id, row in tokens.items():
         flag = row['is_sanskritism']
@@ -295,13 +357,16 @@ def _load_score_inputs(report_dir, verdict_path):
     # Truncating both the dump and the verdicts must not hide missing judgments.
     expected = {row['token_id'] for row in pick_adjudication(typed_tokens)}
     dump_path = os.path.join(report_dir, 'adjudication_dump.csv')
-    dump = _read_score_csv(dump_path, ('token_id', 'layer_lemmas'))
+    dump = _read_score_csv(
+        dump_path, ('token_id', *SCORE_SHARED_FIELDS), frozen['adjudication_dump.csv'],
+    )
     _require_exact_coverage(dump_path, expected, set(dump))
     for token_id, row in dump.items():
-        if row['layer_lemmas'] != tokens[token_id]['layer_lemmas']:
-            raise ScoreInputError(
-                f'{dump_path}: layer candidates do not match tokens.csv for {token_id!r}'
-            )
+        for field in SCORE_SHARED_FIELDS:
+            if row[field] != tokens[token_id][field]:
+                raise ScoreInputError(
+                    f'{dump_path}: {field} does not match tokens.csv for {token_id!r}'
+                )
 
     verdict_rows = _read_score_csv(verdict_path, ('token_id', 'pym_ok', 'layer_ok'))
     _require_exact_coverage(verdict_path, expected, set(verdict_rows))
@@ -318,7 +383,7 @@ def _load_score_inputs(report_dir, verdict_path):
 
 def cmd_score(args):
     try:
-        rows, dump, verdicts = _load_score_inputs(args.dir, args.verdicts)
+        rows, dump, verdicts = _load_score_inputs(args.dir, args.verdicts, args.identity_sha256)
     except ScoreInputError as exc:
         print(f'score: {exc}', file=sys.stderr)
         return 2
@@ -403,10 +468,12 @@ def cmd_score(args):
         'overlay': ('W3 sanskritism reverse index (Sorensen 9460 + MBh vol.3 oneword '
                     '+ decl_rules paradigms), extract.py filtering, sorted-first forced pick'),
         'sample': numbers['sample'],
+        'score_identity_sha256': args.identity_sha256,
         'numbers': numbers,
         'reproduce': ('python web/corpus_builder/ru_tagger_benchmark.py run --out DIR '
                       '&& (adjudicate DIR/adjudication_dump.csv) && '
-                      'python web/corpus_builder/ru_tagger_benchmark.py score --dir DIR --verdicts FILE'),
+                      'python web/corpus_builder/ru_tagger_benchmark.py score --dir DIR --verdicts FILE '
+                      '--identity-sha256 RECORDED_SHA256'),
     }
     with open(os.path.join(args.dir, 'numbers.json'), 'w', encoding='utf-8') as f:
         json.dump(numbers, f, ensure_ascii=False, indent=2, sort_keys=True)
@@ -442,6 +509,10 @@ def main(argv=None):
     p_score.add_argument(
         '--verdicts', required=True,
         help='CSV with one explicit token_id,pym_ok,layer_ok row per review token (0 or 1)',
+    )
+    p_score.add_argument(
+        '--identity-sha256', required=True,
+        help='identity SHA-256 recorded when the approved tokens.csv and dump were generated',
     )
     p_score.set_defaults(func=cmd_score)
     p_chk = sub.add_parser('selfcheck')
