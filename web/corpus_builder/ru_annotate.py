@@ -23,9 +23,10 @@ the roadmap's Wave 9.2 mandates:
     singular/plural pseudo-duplicate dedup, e.g. апсара/апсары → апсары), so
     the sidecar's lemmas agree with the committed proper-name index.
 
-Stack provenance: 9.1 (`reports/ru_tagger_benchmark_2026/verdict.json`,
-with a legacy fallback to `reports/RU_SIDE_TAGGER_BENCHMARK*verdict*.json`)
-names the stack for this layer. When the verdict is absent, undecided, or
+Stack provenance: 9.1 names the stack for this layer. For a published
+generation resolve `reports/ru_tagger_benchmark_2026/score-results/CURRENT`
+once; its immutable verdict has priority. Only a directory with no pointer
+uses the historical top-level verdict or legacy filename pattern. When the verdict is absent, undecided, or
 names a tagger not implemented here, the **pymorphy deterministic
 default** applies (H6402 mission text). The estate's pymorphy is pymorphy3
 (H905) — same OpenCorpora dictionary family as the pymorphy2 the roadmap
@@ -50,6 +51,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:  # same local idiom as nkrya_export / the tests
     sys.path.insert(0, _HERE)
 
+from score_outputs import current_score_dir
 from ru_morph import tag_token
 from sanskritisms import filters
 from sanskritisms.disambiguate import (merge_plural_singular_duplicates,
@@ -74,18 +76,33 @@ def resolve_stack(reports_dir=None):
     Only implemented stacks are reported; anything else falls
     back with the reason recorded in the provenance string."""
     d = DEFAULT_REPORTS_DIR if reports_dir is None else reports_dir
-    files = [os.path.join(d, 'ru_tagger_benchmark_2026', 'verdict.json')]
-    files.extend(sorted(glob.glob(os.path.join(d, VERDICT_PATTERN))))
+    run_dir = os.path.join(d, 'ru_tagger_benchmark_2026')
+    marker = os.path.join(run_dir, 'score-results', 'CURRENT')
+    published = os.path.lexists(marker)
+    if published:
+        # A broken selected generation must not silently revive a stale winner.
+        try:
+            generation = current_score_dir(run_dir)
+        except (OSError, ValueError):
+            return 'pymorphy3', 'H6402 default: unreadable current score generation'
+        files = [os.fspath(generation / 'verdict.json')]
+    else:
+        files = [os.path.join(run_dir, 'verdict.json')]
+        files.extend(sorted(glob.glob(os.path.join(d, VERDICT_PATTERN))))
     for path in files:
-        if not os.path.isfile(path):
-            continue
         name = os.path.relpath(path, d).replace(os.sep, '/')
+        if not os.path.isfile(path):
+            if published:
+                return 'pymorphy3', 'H6402 default: missing published verdict %s' % name
+            continue
         try:
             with open(path, encoding='utf-8') as f:
                 verdict = json.load(f)
         except (OSError, ValueError):
             return 'pymorphy3', 'H6402 default: unreadable verdict %s' % name
         if not isinstance(verdict, dict):
+            if published:
+                return 'pymorphy3', 'H6402 default: invalid published verdict %s' % name
             continue
         named = str(verdict.get('stack_for_9_2') or verdict.get('stack') or
                     verdict.get('verdict') or verdict.get('winner') or '').lower()
