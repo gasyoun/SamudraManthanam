@@ -22,8 +22,8 @@ Usage (from repo root):
   python web/corpus_builder/ru_tagger_benchmark.py run --out reports/ru_tagger_benchmark_2026
       # sample + tag + layer-match; writes tokens.csv + adjudication_dump.csv
   python web/corpus_builder/ru_tagger_benchmark.py score --dir reports/ru_tagger_benchmark_2026 --verdicts FILE
-      # applies hand adjudication (csv: token_id,pym_ok,layer_ok[,note];
-      #  unlisted ids = judged correct) and writes numbers.json + verdict.json
+      # requires explicit 0/1 judgments for both systems on each expected ID
+      # before numbers.json or verdict.json is written
   python web/corpus_builder/ru_tagger_benchmark.py selfcheck
       # sampling + overlay determinism gate (runs the pipeline twice)
 
@@ -233,22 +233,95 @@ def cmd_run(args):
     return 0
 
 
-def cmd_score(args):
-    with open(os.path.join(args.dir, 'tokens.csv'), encoding='utf-8') as f:
-        rows = list(csv.DictReader(f))
-    wrong = {}
-    if args.verdicts and os.path.exists(args.verdicts):
-        with open(args.verdicts, encoding='utf-8') as f:
-            for rec in csv.DictReader(f):
-                wrong[rec['token_id']] = (
-                    str(rec.get('pym_ok', '1')) == '1',
-                    str(rec.get('layer_ok', '1')) == '1',
-                    rec.get('note', ''),
-                )
+class ScoreInputError(ValueError):
+    """A score input is missing, malformed, or not the expected review slice."""
 
-    def judged_ok(tid, which):
-        v = wrong.get(tid)
-        return True if v is None else v[0 if which == 'pym' else 1]
+
+def _read_score_csv(path, required_columns):
+    by_id = {}
+    try:
+        with open(path, encoding='utf-8-sig', newline='') as f:
+            reader = csv.DictReader(f, strict=True)
+            header = reader.fieldnames or []
+            missing_columns = sorted(set(required_columns) - set(header))
+            if missing_columns:
+                raise ScoreInputError(f'{path}: missing columns: {", ".join(missing_columns)}')
+            if len(header) != len(set(header)):
+                raise ScoreInputError(f'{path}: duplicate CSV column names')
+            for row in reader:
+                line = reader.line_num
+                if None in row or any(row[key] is None for key in required_columns):
+                    raise ScoreInputError(f'{path}:{line}: incomplete or malformed CSV row')
+                token_id = row['token_id']
+                if not token_id.strip():
+                    raise ScoreInputError(f'{path}:{line}: empty token_id')
+                if token_id in by_id:
+                    raise ScoreInputError(f'{path}:{line}: duplicate token_id {token_id!r}')
+                by_id[token_id] = row
+    except OSError as exc:
+        raise ScoreInputError(f'{path}: {exc.strerror or exc}') from exc
+    except (csv.Error, UnicodeError) as exc:
+        raise ScoreInputError(f'{path}: invalid CSV: {exc}') from exc
+    return by_id
+
+
+def _require_exact_coverage(path, expected, observed):
+    missing = sorted(expected - observed)
+    extra = sorted(observed - expected)
+
+    def sample(ids):
+        return f' ({", ".join(repr(tid) for tid in ids[:3])})' if ids else ''
+
+    if missing or extra:
+        raise ScoreInputError(
+            f'{path}: coverage mismatch: {len(missing)} missing{sample(missing)}, '
+            f'{len(extra)} unexpected{sample(extra)}; expected {len(expected)} token IDs'
+        )
+
+
+def _load_score_inputs(report_dir, verdict_path):
+    tokens_path = os.path.join(report_dir, 'tokens.csv')
+    tokens = _read_score_csv(tokens_path, (
+        'token_id', 'source', 'is_sanskritism', 'pym_lemma', 'layer_lemmas',
+    ))
+    typed_tokens = []
+    for token_id, row in tokens.items():
+        flag = row['is_sanskritism']
+        if flag not in ('True', 'False') or (flag == 'True') != bool(row['layer_lemmas']):
+            raise ScoreInputError(f'{tokens_path}: inconsistent layer flag for {token_id!r}')
+        typed_tokens.append({'token_id': token_id, 'is_sanskritism': flag == 'True'})
+    if not any(row['is_sanskritism'] for row in typed_tokens):
+        raise ScoreInputError(f'{tokens_path}: no W3-matched tokens to score')
+    # Truncating both the dump and the verdicts must not hide missing judgments.
+    expected = {row['token_id'] for row in pick_adjudication(typed_tokens)}
+    dump_path = os.path.join(report_dir, 'adjudication_dump.csv')
+    dump = _read_score_csv(dump_path, ('token_id', 'layer_lemmas'))
+    _require_exact_coverage(dump_path, expected, set(dump))
+    for token_id, row in dump.items():
+        if row['layer_lemmas'] != tokens[token_id]['layer_lemmas']:
+            raise ScoreInputError(
+                f'{dump_path}: layer candidates do not match tokens.csv for {token_id!r}'
+            )
+
+    verdict_rows = _read_score_csv(verdict_path, ('token_id', 'pym_ok', 'layer_ok'))
+    _require_exact_coverage(verdict_path, expected, set(verdict_rows))
+    verdicts = {}
+    for token_id, row in verdict_rows.items():
+        pym_ok, layer_ok = row['pym_ok'].strip(), row['layer_ok'].strip()
+        if pym_ok not in ('0', '1'):
+            raise ScoreInputError(f'{verdict_path}: pym_ok for {token_id!r} must be 0 or 1')
+        if layer_ok not in ('0', '1'):
+            raise ScoreInputError(f'{verdict_path}: layer_ok for {token_id!r} must be 0 or 1')
+        verdicts[token_id] = (pym_ok == '1', layer_ok == '1')
+    return list(tokens.values()), list(dump.values()), verdicts
+
+
+def cmd_score(args):
+    try:
+        rows, dump, verdicts = _load_score_inputs(args.dir, args.verdicts)
+    except ScoreInputError as exc:
+        print(f'score: {exc}', file=sys.stderr)
+        return 2
 
     numbers = {'sample': {}, 'baseline': {}, 'overlay': {}, 'adjudicated': {}, 'strata': {}}
     sans = [r for r in rows if r['is_sanskritism'] == 'True']
@@ -287,17 +360,13 @@ def cmd_score(args):
                  'see adjudicated.* for the non-trivial overlay numbers'),
     }
 
-    # -- adjudicated slice (hand judgments; unlisted = judged correct)
-    adj_ids = set(wrong)
-    dump_path = os.path.join(args.dir, 'adjudication_dump.csv')
-    with open(dump_path, encoding='utf-8') as f:
-        dump = list(csv.DictReader(f))
+    # -- adjudicated slice (complete, validated judgments)
     adj_sans = [r for r in dump if r['layer_lemmas']]
     adj_gen = [r for r in dump if not r['layer_lemmas']]
     for name, sub in (('sans', adj_sans), ('general', adj_gen)):
         n = len(sub)
-        pym_ok = sum(1 for r in sub if judged_ok(r['token_id'], 'pym'))
-        layer_ok = sum(1 for r in sub if judged_ok(r['token_id'], 'layer'))
+        pym_ok = sum(1 for r in sub if verdicts[r['token_id']][0])
+        layer_ok = sum(1 for r in sub if verdicts[r['token_id']][1])
         row = {'n': n, 'pymorphy3_top1_acc': round(pym_ok / n, 4) if n else None}
         if n:
             row['pymorphy3_top1_ci95'] = [round(x, 4) for x in wilson(pym_ok / n, n)]
@@ -305,7 +374,9 @@ def cmd_score(args):
             row['layer_gold_ok_rate'] = round(layer_ok / n, 4) if n else None
             row['overlay_effect_dp'] = round((layer_ok - pym_ok) / n * 100, 1) if n else None
         numbers['adjudicated'][name] = row
-    numbers['adjudicated']['judged_wrong_listed'] = len(adj_ids)
+    numbers['adjudicated']['judged_wrong_listed'] = sum(
+        not (pym_ok and layer_ok) for pym_ok, layer_ok in verdicts.values()
+    )
 
     for slug, _stratum in SOURCES:
         sub = [r for r in sans if r['source'] == slug]
@@ -366,9 +437,12 @@ def main(argv=None):
     p_run = sub.add_parser('run')
     p_run.add_argument('--out', required=True)
     p_run.set_defaults(func=cmd_run)
-    p_score = sub.add_parser('score')
+    p_score = sub.add_parser('score', help='score a fully adjudicated review slice')
     p_score.add_argument('--dir', required=True)
-    p_score.add_argument('--verdicts', required=True)
+    p_score.add_argument(
+        '--verdicts', required=True,
+        help='CSV with one explicit token_id,pym_ok,layer_ok row per review token (0 or 1)',
+    )
     p_score.set_defaults(func=cmd_score)
     p_chk = sub.add_parser('selfcheck')
     p_chk.set_defaults(func=cmd_selfcheck)
