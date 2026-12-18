@@ -215,6 +215,8 @@ function _runFts(db, params) {
 
         const rows = db.selectObjects(sql, bindVals);
 
+        // These non-global regexes depend on the term, not on each candidate row.
+        const bounded = wholeWord ? [] : null;
         for (const row of rows) {
             if (seen.has(row.id)) continue;
 
@@ -227,13 +229,15 @@ function _runFts(db, params) {
             // Whole-word post-filter (FTS5 prefix suppressed above, but
             // boundary check is still needed for multi-char Unicode words)
             if (wholeWord) {
-                const allBounded = tokens.every(t => {
-                    try {
-                        return new RegExp(`(?<![\\p{L}\\p{N}])${_reEscape(t)}(?![\\p{L}\\p{N}])`, 'u')
-                            .test(row.line_text);
-                    } catch (_) {
-                        return row.line_text.includes(t);
+                const allBounded = tokens.every((t, i) => {
+                    if (bounded[i] === undefined) {
+                        try {
+                            bounded[i] = new RegExp(`(?<![\\p{L}\\p{N}])${_reEscape(t)}(?![\\p{L}\\p{N}])`, 'u');
+                        } catch (_) {
+                            bounded[i] = null;
+                        }
                     }
+                    return bounded[i] ? bounded[i].test(row.line_text) : row.line_text.includes(t);
                 });
                 if (!allBounded) continue;
             }
