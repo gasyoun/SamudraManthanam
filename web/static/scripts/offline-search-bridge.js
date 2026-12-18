@@ -70,18 +70,24 @@ function _reEscape(s) {
     return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function _highlight(text, terms) {
-    let html = _esc(text);
-    // Highlight on the escaped text. Terms are escaped the same way so they
-    // match. Longest-first avoids partial overlaps. Caller passes plain terms.
+function _highlightPatterns(terms) {
+    // Highlight on escaped text and preserve longest-first replacement order.
     const sorted = [...terms].filter(Boolean).sort((a, b) => b.length - a.length);
+    const patterns = [];
     for (const term of sorted) {
         const needle = _reEscape(_esc(term));
         if (!needle) continue;
         try {
-            html = html.replace(new RegExp(`(${needle})(?![^<]*>)`, 'giu'),
-                '<span class="highlight">$1</span>');
+            patterns.push(new RegExp(`(${needle})(?![^<]*>)`, 'giu'));
         } catch (_) { /* skip un-compilable term */ }
+    }
+    return patterns;
+}
+
+function _highlight(text, patterns) {
+    let html = _esc(text);
+    for (const pattern of patterns) {
+        html = html.replace(pattern, '<span class="highlight">$1</span>');
     }
     return html;
 }
@@ -101,6 +107,8 @@ function renderHtml(query, rows, meta = {}) {
         return '<div class="offline-banner">⚡ Офлайн-поиск · по запросу ничего не найдено в загруженных текстах.</div>' +
                '<p style="color:#666;font-size:0.9rem;">Полный поиск станет доступен, когда вернётся сеть.</p>';
     }
+
+    const patterns = _highlightPatterns(terms);
 
     // Group by source, preserving first-seen order.
     const groups = new Map();
@@ -130,7 +138,7 @@ function renderHtml(query, rows, meta = {}) {
                 : `<span style="color:#999;">${ref}</span>`;
             html += '<div class="citation_block" style="padding:0.5rem 0;">' +
                     `<div class="citation-meta" style="font-size:0.75rem;color:#999;margin-bottom:4px;">${linkOpen}</div>` +
-                    `<div class="full-content">${_highlight(h.line_text || '', terms)}</div>` +
+                    `<div class="full-content">${_highlight(h.line_text || '', patterns)}</div>` +
                     '</div>';
         }
         html += '<hr></div>';
