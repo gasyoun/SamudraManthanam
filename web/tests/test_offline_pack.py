@@ -14,6 +14,8 @@ Builds a minimal fixture pack with known content and validates:
 
 No corpus.db required — all tests are hermetic.
 """
+import gzip
+import hashlib
 import os
 import re
 import sqlite3
@@ -131,6 +133,24 @@ def fixture_pack(tmp_path_factory):
     p = str(d / "test.db")
     _build_fixture_pack(p)
     return p
+
+
+def test_gzip_file_returns_raw_sha_and_is_deterministic(tmp_path):
+    from scripts.build_offline_pack import _gzip_file
+
+    src = tmp_path / "pack.db"
+    raw = bytes(range(256)) * 4096 + b"\x00tail"
+    src.write_bytes(raw)
+    first = tmp_path / "pack.db.gz"
+    expected_sha = hashlib.sha256(raw).hexdigest()
+
+    assert _gzip_file(str(src), str(first)) == expected_sha
+    compressed = first.read_bytes()
+    assert gzip.decompress(compressed) == raw
+    assert compressed[4:8] == b"\x00" * 4  # gzip mtime header
+    assert _gzip_file(str(src), str(first)) == expected_sha
+    assert first.read_bytes() == compressed
+    assert src.read_bytes() == raw
 
 
 # ── FTS5 pack format tests ────────────────────────────────────────────────────

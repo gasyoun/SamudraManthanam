@@ -15,7 +15,6 @@ Usage (run from web/):
 import sys
 import os
 import gzip
-import shutil
 import sqlite3
 import hashlib
 import argparse
@@ -89,24 +88,14 @@ def _infer_role(filename: str, slug: str, sample_cids: list[str]) -> str:
     return "anthology"
 
 
-def _sha256_file(path: str) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _gzip_file(src: str, dst: str) -> None:
-    """Stream-compress src → dst (gzip). Used to produce the .db.gz that the
-    endpoint serves with Content-Encoding: gzip so the browser decodes it
-    transparently and the client-side SHA-256 still matches the raw .db.
-
-    mtime=0 makes the output deterministic (the gzip header otherwise embeds the
-    build timestamp, which would change the .gz bytes — and any future .gz hash —
-    on every rebuild of identical content)."""
+def _gzip_file(src: str, dst: str) -> str:
+    """Compress with a deterministic gzip header and hash the same raw bytes."""
+    digest = hashlib.sha256()
     with open(src, "rb") as f_in, gzip.GzipFile(dst, "wb", compresslevel=GZIP_LEVEL, mtime=0) as f_out:
-        shutil.copyfileobj(f_in, f_out, length=1 << 20)
+        for chunk in iter(lambda: f_in.read(1 << 20), b""):
+            digest.update(chunk)
+            f_out.write(chunk)
+    return digest.hexdigest()
 
 
 def get_dict_source_ids(src_db: sqlite3.Connection) -> list[int]:
@@ -295,11 +284,10 @@ def build_pack(
 
     # Compute SHA-256 on the completed temp .db (over the RAW bytes — what the
     # client reconstructs after the browser decodes Content-Encoding: gzip, so
-    # the hash is independent of compression). Then build the gzip wire artifact
-    # and the sidecar, also as temp files.
-    sha = _sha256_file(tmp_db)
+    # the hash is independent of compression) while writing the gzip wire
+    # artifact in one pass. Both the gzip and the sidecar are temp files.
     print("  Compressing (gzip)...", flush=True)
-    _gzip_file(tmp_db, tmp_gz)
+    sha = _gzip_file(tmp_db, tmp_gz)
     with open(tmp_sha, "w", encoding="utf-8") as f:
         f.write(sha)
 
