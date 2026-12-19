@@ -6,12 +6,12 @@ name: Corpus_builder golden tests
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, main]
     paths:
       - "Corpus_builder/**"
       - ".github/workflows/corpus-builder-golden.yml"
   pull_request:
-    branches: [main, master]
+    branches: [main, main]
     paths:
       - "Corpus_builder/**"
       - ".github/workflows/corpus-builder-golden.yml"
