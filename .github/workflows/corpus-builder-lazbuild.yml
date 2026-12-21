@@ -4,12 +4,12 @@ name: Corpus_builder lazbuild (Linux)
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, main]
     paths:
       - "Corpus_builder/PSRCBuilder/**"
       - ".github/workflows/corpus-builder-lazbuild.yml"
   pull_request:
-    branches: [main, master]
+    branches: [main, main]
     paths:
       - "Corpus_builder/PSRCBuilder/**"
       - ".github/workflows/corpus-builder-lazbuild.yml"
