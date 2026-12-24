@@ -37,11 +37,14 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 
-# Ensure the web/ directory is on the path so ingest imports resolve.
+# Ensure web/ precedes web/ingest/ on sys.path so `import ingest` resolves to
+# the package even when invoked directly as `python ingest/publish.py` with
+# PYTHONPATH=web (otherwise Python leaves web/ingest/ingest.py first).
 _script_dir = os.path.dirname(os.path.abspath(__file__))
 _web_dir = os.path.dirname(_script_dir)
-if _web_dir not in sys.path:
-    sys.path.insert(0, _web_dir)
+if _web_dir in sys.path:
+    sys.path.remove(_web_dir)
+sys.path.insert(0, _web_dir)
 
 from ingest.ingest import ingest as _run_ingest  # noqa: E402
 from ingest.validate import validate_bundle, validate_corpus  # noqa: E402
