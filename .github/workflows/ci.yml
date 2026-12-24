@@ -107,6 +107,49 @@ jobs:
               until: '2027-01-11',
               reason: 'no patched braces release exists (advisory firstPatchedVersion: null); braces reaches this tree only as a build-time glob dep of the static site generator — never shipped runtime code',
             },
+            // domutils GHSA batch (advisories published 2026-12-03/04, all fixed in
+            // 4.1.0): no patched 3.x release exists (vulnerable ranges end at 4.0.2,
+            // patched_versions null; last 3.x = 3.2.2), and the fix line 4.0.0+ is
+            // ESM-only (require() breaks cheerio 1.0.0-rc.12, pinned by
+            // @docusaurus/plugin-content-blog). Reaches this tree only through
+            // docusaurus build-time markdown rendering of trusted local content —
+            // never shipped runtime code; the DoS classes need deeply nested
+            // adversarial documents. Fix path: cheerio >=1.1 / docusaurus bump.
+            {
+              ghsa: 'GHSA-42h4-gpjh-8xhf', // domutils removeSubsets() quadratic DoS
+              until: '2027-06-30',
+              reason: 'no patched domutils 3.x release (fix is 4.1.0, ESM-only, incompatible with cheerio 1.0.0-rc.12); build-time dep of the static site generator — never shipped runtime code',
+            },
+            {
+              ghsa: 'GHSA-qx47-vpjg-465w', // domutils find()/findAll() quadratic DoS
+              until: '2027-06-30',
+              reason: 'no patched domutils 3.x release (fix is 4.1.0, ESM-only, incompatible with cheerio 1.0.0-rc.12); build-time dep of the static site generator — never shipped runtime code',
+            },
+            {
+              ghsa: 'GHSA-f3vc-4w2g-4762', // domutils text extraction stack overflow
+              until: '2027-06-30',
+              reason: 'no patched domutils 3.x release (fix is 4.1.0, ESM-only, incompatible with cheerio 1.0.0-rc.12); build-time dep of the static site generator — never shipped runtime code',
+            },
+            {
+              ghsa: 'GHSA-5pwf-qwq7-cwxj', // domutils findOne()/existsOne() stack overflow
+              until: '2027-06-30',
+              reason: 'no patched domutils 3.x release (fix is 4.1.0, ESM-only, incompatible with cheerio 1.0.0-rc.12); build-time dep of the static site generator — never shipped runtime code',
+            },
+            {
+              ghsa: 'GHSA-pvqx-4ghw-x6gp', // domutils compareDocumentPosition() quadratic DoS
+              until: '2027-06-30',
+              reason: 'no patched domutils 3.x release (fix is 4.1.0, ESM-only, incompatible with cheerio 1.0.0-rc.12); build-time dep of the static site generator — never shipped runtime code',
+            },
+            {
+              ghsa: 'GHSA-67qx-9g9r-35qr', // domutils getFeed() nested-item amplification
+              until: '2027-06-30',
+              reason: 'no patched domutils 3.x release (fix is 4.1.0, ESM-only, incompatible with cheerio 1.0.0-rc.12); build-time dep of the static site generator — never shipped runtime code',
+            },
+            {
+              ghsa: 'GHSA-wp8c-jm64-5g84', // parse5 >=7,<8.1.1 low-surrogate DoS
+              until: '2027-06-30',
+              reason: 'fix is parse5 8.1.1 (major), cheerio 1.0.0-rc.12 requires parse5 ^7 — no compatible patched release; build-time dep of the static site generator — never shipped runtime code',
+            },
           ];
           const today = new Date().toISOString().slice(0, 10);
           let audit;
