@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import sqlite3
+import subprocess
 import sys
 import pytest
 
@@ -174,3 +175,26 @@ def test_atomic_swap_fresh_install(tmp_path):
     assert os.path.exists(live_db)
     src, _ = smoke_check(live_db)
     assert src == 2
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [sys.executable, "ingest/publish.py", "--help"],
+        [sys.executable, "-m", "ingest.publish", "--help"],
+    ],
+)
+def test_publish_cli_not_shadowed_by_ingest_module(argv):
+    """Both direct script and module invocation must work with PYTHONPATH=web."""
+    env = os.environ.copy()
+    env["PYTHONPATH"] = _web_dir
+    res = subprocess.run(
+        argv,
+        cwd=_web_dir,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stderr
+    assert "Validate, ingest, and atomically publish" in res.stdout
