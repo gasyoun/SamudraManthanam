@@ -16,7 +16,7 @@ name: Dependency floor install
 
 on:
   pull_request:
-    branches: [master, main]
+    branches: [main, main]
     paths:
       - "web/requirements.txt"
       - ".github/workflows/dependency-floor-install.yml"
