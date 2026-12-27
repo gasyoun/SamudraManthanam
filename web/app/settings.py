@@ -42,7 +42,8 @@ class Settings(BaseSettings):
             return value
         logging.getLogger(__name__).warning(
             "SITE_DESCRIPTION has no Cyrillic letters — ignoring the "
-            "configured value and using the built-in Russian default")
+            "configured value and using the built-in Russian default"
+        )
         return DEFAULT_SITE_DESCRIPTION
 
     # Offline search packs (built by scripts/build_offline_pack.py)
@@ -60,7 +61,7 @@ class Settings(BaseSettings):
     AI_PROVIDER: str = "openai-compatible"
     AI_BASE_URL: str = ""
     AI_API_KEY: str = ""
-    AI_MODEL: str = "gpt-3.5-turbo" # or local model name
+    AI_MODEL: str = "gpt-3.5-turbo"  # or local model name
 
     # AI spend policy (H2866) — deny by default. Enforced in
     # app/services/ai_policy.py before ANY provider HTTP request; see that
@@ -101,9 +102,7 @@ class Settings(BaseSettings):
     AI_CACHE_ENABLED: bool = True
     AI_CACHE_TTL_DAYS: int = 30
 
-    model_config = ConfigDict(
-        env_file=".env",
-        extra="allow"
-    )
+    model_config = ConfigDict(env_file=".env", extra="allow")
+
 
 settings = Settings()

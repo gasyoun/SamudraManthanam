@@ -58,7 +58,8 @@ async def sitemap_dict_shard(code: str):
             sid = source_ids.get(code)
             if sid is not None:
                 entries = await dict_service.get_dict_index(
-                    db, settings.DB_PATH, corpus_info.corpus_version or "", sid, code)
+                    db, settings.DB_PATH, corpus_info.corpus_version or "", sid, code
+                )
         finally:
             await db.close()
         # Not in the corpus → its page is noindex → nothing to submit.
@@ -71,10 +72,13 @@ async def sitemap_dict_shard(code: str):
         # character collapses into one non-letter bucket (Frish: "/"); that
         # URL does not resolve, and every headword page is listed anyway.
         letters = [
-            entry["letter"] for entry in dict_service.alphabet_index(entries)
+            entry["letter"]
+            for entry in dict_service.alphabet_index(entries)
             if entry["letter"].isalpha()
         ]
-        head_page = f"  <url><loc>{base}/slovari/{code}</loc>{lm}<priority>0.8</priority></url>"
+        head_page = (
+            f"  <url><loc>{base}/slovari/{code}</loc>{lm}<priority>0.8</priority></url>"
+        )
         letter_pages = [
             f"  <url><loc>{base}/slovari/{code}/a/{quote(letter, safe='')}</loc>"
             f"{lm}<priority>0.6</priority></url>"
@@ -86,7 +90,9 @@ async def sitemap_dict_shard(code: str):
             logging.getLogger(__name__).warning(
                 "sitemap-dict/%s.xml: %d headwords exceed the %d-URL cap with "
                 "the alphabet pages; listing alphabet pages only",
-                code, len(slugs), _SITEMAP_URL_CAP,
+                code,
+                len(slugs),
+                _SITEMAP_URL_CAP,
             )
             slugs = []
         entry_pages = [
@@ -99,7 +105,8 @@ async def sitemap_dict_shard(code: str):
         # Fail soft like the rest of this module (the index stays servable),
         # but never silently: an empty shard de-lists a whole dictionary.
         logging.getLogger(__name__).exception(
-            "sitemap-dict/%s.xml: could not enumerate the dictionary", code)
+            "sitemap-dict/%s.xml: could not enumerate the dictionary", code
+        )
         urls = []
     body = _render_urlset(urls)
     _dict_shard_cache[code] = (cache_key, body)

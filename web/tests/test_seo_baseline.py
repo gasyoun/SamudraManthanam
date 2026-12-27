@@ -4,6 +4,7 @@ result pages, and the sitemap (deploy-date lastmod floor + dictionary URLs).
 Every assertion here mirrors one line of the handoff's acceptance so a
 regression names the exact baseline item it broke.
 """
+
 import logging
 import re
 import xml.etree.ElementTree as ET
@@ -29,8 +30,12 @@ client = TestClient(app)
 H1 = "Санскритско-русский словарь онлайн"
 SM_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 SHARDS = tuple(f"/sitemap-dict/{code}.xml" for code in DICTS)
-EVERY_SITEMAP = ("/sitemap.xml", "/sitemap-core.xml", "/sitemap-sources.xml",
-                 "/sitemap-compare.xml") + SHARDS
+EVERY_SITEMAP = (
+    "/sitemap.xml",
+    "/sitemap-core.xml",
+    "/sitemap-sources.xml",
+    "/sitemap-compare.xml",
+) + SHARDS
 
 
 def _locs(body: str) -> list[str]:
@@ -47,8 +52,10 @@ def _meta_description(body: str) -> str:
 def deploy_date(monkeypatch):
     """Pin the app-deploy date the sitemap lastmod floor reads, and start
     every test with empty shard caches (monkeypatched data is not a key)."""
+
     def _set(value: str) -> None:
         monkeypatch.setattr(seo, "_APP_CODE_DATE", value)
+
     seo_dict._dict_shard_cache.clear()
     yield _set
     seo_dict._dict_shard_cache.clear()
@@ -72,6 +79,7 @@ async def corpus_built():
 
 
 # ── home page ───────────────────────────────────────────────────────────────
+
 
 def test_home_has_exactly_one_h1_and_it_is_the_russian_baseline_one():
     body = client.get("/").text
@@ -109,6 +117,7 @@ def test_home_links_to_the_dictionary_section():
 
 # ── result pages ────────────────────────────────────────────────────────────
 
+
 def test_result_page_with_hits_serves_noindex_follow():
     r = client.get("/s/svasti")
     assert r.status_code == 200
@@ -119,10 +128,13 @@ def test_result_page_with_hits_serves_noindex_follow():
 
 # ── SITE_DESCRIPTION stays Russian ──────────────────────────────────────────
 
+
 def test_transliterated_site_description_is_replaced_by_the_russian_default(caplog):
     caplog.set_level(logging.WARNING)
-    s = Settings(_env_file=None,
-                 SITE_DESCRIPTION="Poiskovaya sistema po sanskrito-russkomu parallel'nomu korpusu.")
+    s = Settings(
+        _env_file=None,
+        SITE_DESCRIPTION="Poiskovaya sistema po sanskrito-russkomu parallel'nomu korpusu.",
+    )
     assert s.SITE_DESCRIPTION == DEFAULT_SITE_DESCRIPTION
     assert "Cyrillic" in caplog.text
 
@@ -133,6 +145,7 @@ def test_russian_site_description_is_kept_as_configured():
 
 
 # ── sitemap lastmod: later of the corpus build and the app deploy ───────────
+
 
 def test_app_content_date_is_a_well_formed_date_not_in_the_future():
     value = seo._compute_app_content_date()
@@ -157,7 +170,9 @@ def test_leaf_sitemaps_keep_the_corpus_only_lastmod(corpus_built, deploy_date):
     assert "2026-12-27" not in client.get("/sitemap-compare.xml").text
 
 
-def test_index_carries_the_hub_lastmod_on_core_and_shards_only(corpus_built, deploy_date):
+def test_index_carries_the_hub_lastmod_on_core_and_shards_only(
+    corpus_built, deploy_date
+):
     deploy_date("2026-12-27")
     idx = client.get("/sitemap.xml").text
     assert idx.count("<lastmod>2026-12-27</lastmod>") == 1 + len(DICTS)
@@ -171,7 +186,9 @@ def test_core_lastmod_floors_to_the_deploy_date_without_corpus_meta(deploy_date)
     assert "<lastmod>" not in client.get("/sitemap-sources.xml").text
 
 
-def test_core_lastmod_keeps_the_corpus_date_when_the_corpus_is_newer(corpus_built, deploy_date):
+def test_core_lastmod_keeps_the_corpus_date_when_the_corpus_is_newer(
+    corpus_built, deploy_date
+):
     deploy_date("2026-01-01")
     core = client.get("/sitemap-core.xml").text
     assert core.count(f"<lastmod>{corpus_built}</lastmod>") == core.count("<url>")
@@ -180,10 +197,15 @@ def test_core_lastmod_keeps_the_corpus_date_when_the_corpus_is_newer(corpus_buil
 
 # ── sitemap contents ────────────────────────────────────────────────────────
 
-def test_core_lists_the_dictionary_landing_and_every_loaded_dictionary(deploy_date, monkeypatch):
+
+def test_core_lists_the_dictionary_landing_and_every_loaded_dictionary(
+    deploy_date, monkeypatch
+):
     deploy_date("")
+
     async def all_five(db):
         return {code: i for i, code in enumerate(DICTS, start=1)}
+
     monkeypatch.setattr(dict_service, "resolve_dict_source_ids", all_five)
     locs = _locs(client.get("/sitemap-core.xml").text)
     assert "/slovari" in locs
@@ -229,10 +251,13 @@ def test_no_sitemap_lists_a_noindex_result_page_or_a_dict_helper(deploy_date):
 
 def test_shard_lists_only_its_own_dictionary(deploy_date, monkeypatch):
     deploy_date("")
+
     async def fake_ids(db):
         return {"frish": 1}
+
     async def fake_index(db, db_path, version, sid, code):
         return [SimpleNamespace(iast="deva", cyr="", slug="deva")]
+
     monkeypatch.setattr(dict_service, "resolve_dict_source_ids", fake_ids)
     monkeypatch.setattr(dict_service, "get_dict_index", fake_index)
     locs = _locs(client.get("/sitemap-dict/frish.xml").text)
@@ -241,15 +266,22 @@ def test_shard_lists_only_its_own_dictionary(deploy_date, monkeypatch):
     assert _locs(client.get("/sitemap-dict/knauer.xml").text) == []
 
 
-def test_shard_degrades_to_alphabet_pages_over_the_url_cap(deploy_date, monkeypatch, caplog):
+def test_shard_degrades_to_alphabet_pages_over_the_url_cap(
+    deploy_date, monkeypatch, caplog
+):
     deploy_date("")
     caplog.set_level(logging.WARNING)
-    fake = [SimpleNamespace(iast=f"deva{i}", cyr="", slug=f"d{i}")
-            for i in range(seo_dict._SITEMAP_URL_CAP)]
+    fake = [
+        SimpleNamespace(iast=f"deva{i}", cyr="", slug=f"d{i}")
+        for i in range(seo_dict._SITEMAP_URL_CAP)
+    ]
+
     async def fake_ids(db):
         return {"frish": 1}
+
     async def fake_index(db, db_path, version, sid, code):
         return fake
+
     monkeypatch.setattr(dict_service, "resolve_dict_source_ids", fake_ids)
     monkeypatch.setattr(dict_service, "get_dict_index", fake_index)
     body = client.get("/sitemap-dict/frish.xml").text
