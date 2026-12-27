@@ -9,14 +9,18 @@ flags are defaults:
     /search?q=Хастинапур&src=mahabharata-ukazatel-geo
     /search/Хастинапур
 
-This is the SEO surface for content queries — distinct from:
+This is the people-facing search surface — distinct from:
 - `/`              live JS-driven search app (brand/home landing)
 - `/q/{ascii}`     curated popular-term landings (ASCII slugs only)
+- `/slovari/…`     dictionary pages (H7790)
 - `/api/search`    POST JSON API consumed by the live app
 
-The page server-renders results into the initial HTML payload so search
-engines see content without executing JavaScript. Form submission is plain
-GET (`?q=`), then 301s to the pretty path so the address bar stays readable.
+Indexing: every result page serves `noindex,follow` (H7877) — see
+`_should_noindex`. Indexable landings are `/q/{slug}` and the dictionaries.
+
+The page server-renders results into the initial HTML payload so they are
+usable without JavaScript and without a second round-trip. Form submission is
+plain GET (`?q=`), then 301s to the pretty path so the address bar stays readable.
 
 Canonical URL discipline
 ------------------------
@@ -109,18 +113,17 @@ def _canonical_search_url(
 
 
 def _should_noindex(*, query: str, mode: str, total: int) -> bool:
-    """Return True when this result page should not be indexed.
+    """Return True — every `/s/` and `/search` result page is `noindex,follow`.
 
-    These pages are still served and useful to humans following links from
-    elsewhere — they just don't earn a place in Google's index.
+    Result pages are an unbounded set of thin, query-shaped URLs (H7877). They
+    stay crawlable and useful to people following links from elsewhere; they
+    just don't earn a place in a search engine's index. The indexable
+    landings are the curated `/q/{slug}` pages and the dictionary pages.
+
+    The keyword arguments are kept so call sites and tests read as before;
+    the answer no longer depends on them.
     """
-    if mode != "plain":
-        return True
-    if len(query.strip()) < 2:
-        return True
-    if total == 0:
-        return True
-    return False
+    return True
 
 
 async def _render_search_page(

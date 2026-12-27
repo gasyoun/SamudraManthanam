@@ -53,6 +53,7 @@ from app.routers import (
     search,
     search_page,
     seo,
+    seo_dict,
     sources,
     word_of_day,
 )
@@ -112,6 +113,7 @@ app.include_router(chronology.router)
 app.include_router(home.router)
 app.include_router(pwa.router)
 app.include_router(seo.router)
+app.include_router(seo_dict.router)
 app.include_router(word_of_day.router)
 
 # Mount static files
