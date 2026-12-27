@@ -111,7 +111,10 @@ ADMIN_SECRET_KEY=<generate a long random string>
 # Cross-link target — paid course platform (leave blank to hide the CTA banner)
 SYSTEMA_SANSCRITICUM_URL=https://systema-sanscriticum.ru
 
-# Custom site description used in OG tags + meta description (optional)
+# Custom site description used in OG tags + meta description (optional).
+# Write it in Russian, in Cyrillic. A value without a single Cyrillic letter
+# is taken for a transliteration placeholder and ignored in favour of the
+# built-in Russian default (with a warning in the log) — H7877.
 SITE_DESCRIPTION=Поисковая система по санскрито-русскому параллельному корпусу.
 
 # AI explanation backend (optional — leave blank to disable)

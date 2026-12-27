@@ -90,11 +90,31 @@ async def test_get_corpus_lastmod_rejects_malformed_value(with_malformed_generat
 
 # ── HTTP-level: /sitemap.xml output (now a sitemap index) ───────────────────
 
-# After the v1.15.6 split, /sitemap.xml is a sitemapindex referencing three
-# child sitemaps. The index itself carries <lastmod> on each <sitemap> entry;
+# After the v1.15.6 split, /sitemap.xml is a sitemapindex referencing child
+# sitemaps. The index itself carries <lastmod> on each <sitemap> entry;
 # every child sitemap carries <lastmod> on each <url>.
+#
+# H7877: core + the dictionary shards take the LATER of the corpus date and
+# the app deploy date; sources + compare leaves stay corpus-only. The tests
+# below pin the deploy date to "" (unknown) so they keep asserting the
+# corpus-only contract; the "later of the two" rule lives in
+# test_seo_baseline.py.
 
-_CHILD_SITEMAPS = ("/sitemap-core.xml", "/sitemap-sources.xml", "/sitemap-compare.xml")
+_DICT_SHARDS = tuple(
+    f"/sitemap-dict/{code}.xml"
+    for code in ("frish", "kochergina", "kossovich", "knauer", "slovar-smirnova")
+)
+_CHILD_SITEMAPS = (
+    "/sitemap-core.xml", "/sitemap-sources.xml", "/sitemap-compare.xml",
+) + _DICT_SHARDS
+
+
+@pytest.fixture(autouse=True)
+def no_app_deploy_date(monkeypatch):
+    """Make the app-code lastmod floor unknown for this module's tests."""
+    import app.routers.seo as seo
+    monkeypatch.setattr(seo, "_APP_CODE_DATE", "")
+    yield
 
 
 def test_sitemap_index_is_a_sitemapindex_not_a_urlset():
@@ -103,7 +123,7 @@ def test_sitemap_index_is_a_sitemapindex_not_a_urlset():
     body = r.text
     assert "<sitemapindex" in body
     assert "<urlset" not in body
-    # All three children referenced.
+    # Every child referenced.
     for child in _CHILD_SITEMAPS:
         assert f"<loc>{child}" in body or f"<loc></loc>".replace("</loc>", child + "</loc>") in body, (
             f"index should reference {child}"
@@ -114,8 +134,8 @@ def test_sitemap_index_emits_lastmod_per_child(with_generated_at):
     r = client.get("/sitemap.xml")
     expected = with_generated_at
     body = r.text
-    # Three children → three <lastmod> entries on the index.
-    assert body.count(f"<lastmod>{expected}</lastmod>") == 3
+    # One entry per child sitemap, each carrying the corpus date.
+    assert body.count(f"<lastmod>{expected}</lastmod>") == len(_CHILD_SITEMAPS)
 
 
 def test_child_sitemaps_emit_lastmod_when_corpus_meta_populated(with_generated_at):

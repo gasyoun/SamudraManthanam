@@ -104,8 +104,11 @@ def test_noindex_for_zero_results():
     assert _should_noindex(query="dharma", mode="plain", total=0) is True
 
 
-def test_index_for_normal_plain_query_with_hits():
-    assert _should_noindex(query="dharma", mode="plain", total=10) is False
+def test_noindex_even_for_plain_query_with_hits():
+    # H7877: result pages are an unbounded thin-page surface, so a plain
+    # multi-character query with hits is noindex too. The curated /q/ pages
+    # and the dictionary pages are the indexable landings.
+    assert _should_noindex(query="dharma", mode="plain", total=10) is True
 
 
 # ── HTTP-level tests ─────────────────────────────────────────────────────────
@@ -144,8 +147,8 @@ def test_normal_query_renders_results_and_canonical():
     assert "svasti" in r.text
     assert 'rel="canonical"' in r.text
     assert "/s/svasti" in r.text
-    # Indexable (has results, plain mode, multi-char query).
-    assert 'name="robots" content="noindex' not in r.text
+    # noindex,follow even with results, plain mode, multi-char query (H7877).
+    assert 'name="robots" content="noindex,follow"' in r.text
     # JSON-LD present.
     assert "SearchResultsPage" in r.text
 

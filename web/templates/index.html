@@ -228,6 +228,18 @@
         transition: background 0.2s;
     }
     .btn-ai:hover { background-color: #a29bfe; }
+
+    /* Home hero (H7877): the page's single H1 + one lead line. Server-rendered,
+     * above the live search card, no JS involved. */
+    .home-hero { margin: 0 0 1.25rem; }
+    .home-title {
+        font-family: 'Outfit', sans-serif;
+        font-size: clamp(1.5rem, 3.2vw, 2.2rem);
+        line-height: 1.2;
+        margin: 0 0 .4rem;
+        color: #2c3e50;
+    }
+    .home-lead { margin: 0; color: #555; font-size: .98rem; line-height: 1.5; }
 </style>
 {% endblock %}
 
@@ -243,6 +255,13 @@
 
 {% block content %}
 <div class="container">
+    <header class="home-hero">
+        <h1 class="home-title">Санскритско-русский словарь онлайн</h1>
+        <p class="home-lead">Поиск по санскритско-русским словарям и параллельному корпусу:
+            «Бхагавадгита», «Махабхарата», упанишады.
+            <a href="/slovari">Открыть словари →</a></p>
+    </header>
+
     <div class="search-card">
         <form id="searchForm" class="search-form">
             <div class="search-input-group">

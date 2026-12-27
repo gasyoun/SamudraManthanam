@@ -20,6 +20,16 @@ templates = Jinja2Templates(directory="templates")
 # footer reflects whatever lifespan loaded.
 templates.env.globals["corpus_info"] = corpus_info
 
+# Home-page meta description (H7877). A code constant on purpose, not the
+# `SITE_DESCRIPTION` setting: the live box overrides that setting from `.env`
+# with a Latin-transliteration placeholder, and the home description must
+# stay Russian regardless of what an operator puts there.
+HOME_DESCRIPTION = (
+    "Санскритско-русский словарь онлайн и поиск по параллельному корпусу: "
+    "«Бхагавадгита», «Махабхарата», упанишады. Пять словарей: Фриш, "
+    "Кочергина, Коссович, Кнауэр, Смирнов."
+)
+
 
 @router.get("/", response_class=HTMLResponse)
 async def root(request: Request):
@@ -32,6 +42,10 @@ async def root(request: Request):
         extra_flags = any(request.query_params.get(k) for k in ("mode", "cs", "ww"))
         if not extra_flags and can_use_pretty_path(query=q, source_slugs=slugs):
             return RedirectResponse(url=pretty_search_path(q, slugs), status_code=301)
+    # Self-referential canonical: the absolute home URL when the public base
+    # is configured, else the root-relative form (valid, resolves against
+    # the page URL).
+    base = settings.PUBLIC_BASE_URL.rstrip("/") if settings.PUBLIC_BASE_URL else ""
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -39,7 +53,8 @@ async def root(request: Request):
             ss_medium="navbar",
             engaged_ss_link=ss_link("engaged_banner"),
             og_title="Пахтанье океана — поиск по санскрито-русскому корпусу",
-            og_description=settings.SITE_DESCRIPTION,
+            og_description=HOME_DESCRIPTION,
             og_url=settings.PUBLIC_BASE_URL or "/",
+            canonical_url=f"{base}/",
         ),
     )

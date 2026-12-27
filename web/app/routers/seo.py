@@ -3,6 +3,9 @@
 Extracted from `app.main` by H1927 / Lane D2. Route paths, XML shape, priority
 values and the hreflang alternate rules are unchanged — `app.main` still
 re-exports the private helpers that the sitemap tests import directly.
+
+The per-dictionary shards (`/sitemap-dict/{code}.xml`) live in
+`app.routers.seo_dict` and import this module's helpers.
 """
 
 from fastapi import APIRouter
@@ -49,6 +52,69 @@ async def _get_corpus_lastmod(db) -> str:
         return ""
     except Exception:
         return ""
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Lastmod floor from the application code (H7877).
+#
+# `<lastmod>` used to track only `corpus_meta.generated_at`. That is correct
+# for corpus-content leaves, but it leaves every hub/landing page reading
+# stale for as long as the corpus is not re-ingested — the live sitemap said
+# 2026-08-14 in November while the app had deployed many times since. The
+# home page, the /q/ landings and the dictionary pages change whenever the
+# code or a template that renders them changes, so their lastmod is the LATER
+# of the corpus build and the newest app source file.
+#
+# A `git pull` deploy stamps the files it touches with the pull time, so the
+# newest mtime under app/ + templates/ is the deploy date of the current
+# release. Source/compare leaves keep the corpus-only lastmod: their content
+# is corpus lines, and a truthful (smaller) lastmod keeps crawlers trusting it.
+# ──────────────────────────────────────────────────────────────────────────────
+
+_APP_CODE_DATE: str | None = None  # lazily computed once per process
+_CODE_SUFFIXES = frozenset({".py", ".html"})
+
+
+def _compute_app_content_date() -> str:
+    """`YYYY-MM-DD` of the newest `.py`/`.html` under `web/app` and
+    `web/templates`, or an empty string when nothing can be stat'ed."""
+    import os
+    from datetime import date
+    from pathlib import Path
+
+    web_dir = Path(__file__).resolve().parents[2]  # …/web/app/routers/seo.py → web/
+    newest = 0.0
+    for root in (web_dir / "app", web_dir / "templates"):
+        for dirpath, _dirs, files in os.walk(root):
+            if "__pycache__" in dirpath:
+                continue
+            for name in files:
+                if name.endswith(tuple(_CODE_SUFFIXES)):
+                    try:
+                        newest = max(newest, os.stat(os.path.join(dirpath, name)).st_mtime)
+                    except OSError:
+                        continue
+    if not newest:
+        return ""
+    return date.fromtimestamp(newest).isoformat()
+
+
+def _app_content_date() -> str:
+    """Process-wide deploy date of the running code (see the note above)."""
+    global _APP_CODE_DATE
+    if _APP_CODE_DATE is None:
+        _APP_CODE_DATE = _compute_app_content_date()
+    return _APP_CODE_DATE
+
+
+def _max_date(*dates: str) -> str:
+    """Latest of the non-empty `YYYY-MM-DD` arguments, or `""`."""
+    return max((d for d in dates if d), default="")
+
+
+async def _hub_lastmod(db) -> str:
+    """Lastmod for hub/landing pages: later of corpus build and app deploy."""
+    return _max_date(await _get_corpus_lastmod(db), _app_content_date())
 
 
 def _xml_response(content: str):
@@ -164,45 +230,66 @@ async def _fetch_parallel_source_ids(db) -> set[int]:
 # directive still points at the index — Google transparently follows children.
 # ──────────────────────────────────────────────────────────────────────────────
 
-@router.get("/sitemap.xml")
-async def sitemap_index():
-    """Sitemap index pointing to the three child sitemaps."""
-    base = _sitemap_base()
-    lastmod = ""
+async def _corpus_lastmod_safe() -> str:
+    """Corpus-build lastmod, or `""` on any failure (the sitemap must serve)."""
     try:
         db = await get_db(settings.DB_PATH)
         try:
-            lastmod = await _get_corpus_lastmod(db)
+            return await _get_corpus_lastmod(db)
         finally:
             await db.close()
     except Exception:
-        lastmod = ""
+        return ""
 
-    lm = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
+
+@router.get("/sitemap.xml")
+async def sitemap_index():
+    """Sitemap index: core + sources + compare, then one dictionary shard
+    per dictionary (H7790 layers, submitted since H7877)."""
+    from app.services.dict_service import DICTS
+
+    base = _sitemap_base()
+    corpus_lm = await _corpus_lastmod_safe()
+    hub = _max_date(corpus_lm, _app_content_date())
+    lm_hub = f"<lastmod>{hub}</lastmod>" if hub else ""
+    lm_corpus = f"<lastmod>{corpus_lm}</lastmod>" if corpus_lm else ""
     entries = [
-        f"  <sitemap><loc>{base}/sitemap-core.xml</loc>{lm}</sitemap>",
-        f"  <sitemap><loc>{base}/sitemap-sources.xml</loc>{lm}</sitemap>",
-        f"  <sitemap><loc>{base}/sitemap-compare.xml</loc>{lm}</sitemap>",
+        f"  <sitemap><loc>{base}/sitemap-core.xml</loc>{lm_hub}</sitemap>",
+        f"  <sitemap><loc>{base}/sitemap-sources.xml</loc>{lm_corpus}</sitemap>",
+        f"  <sitemap><loc>{base}/sitemap-compare.xml</loc>{lm_corpus}</sitemap>",
     ]
+    for code in DICTS:
+        entries.append(
+            f"  <sitemap><loc>{base}/sitemap-dict/{code}.xml</loc>{lm_hub}</sitemap>"
+        )
     return _xml_response(_render_sitemapindex(entries))
 
 
 @router.get("/sitemap-core.xml")
 async def sitemap_core():
-    """High-value hub pages: root + 3 work hubs + 30 popular-query landings."""
+    """High-value hub pages: root + 3 work hubs + 30 popular-query landings
+    + the dictionary landing and the five per-dictionary pages (H7877)."""
     from app.compare_config import WORKS
     from app.popular_terms import POPULAR_TERMS
+    from app.services.dict_service import DICTS
 
     base = _sitemap_base()
-    lastmod = ""
+    lastmod = _app_content_date()
+    # Only dictionaries that are actually in the corpus: a missing one
+    # renders its "not yet loaded" page as noindex, and a sitemap must never
+    # submit a noindex URL.
+    dict_codes: list[str] = []
     try:
         db = await get_db(settings.DB_PATH)
         try:
-            lastmod = await _get_corpus_lastmod(db)
+            from app.services.dict_service import resolve_dict_source_ids
+            lastmod = _max_date(await _get_corpus_lastmod(db), _app_content_date())
+            available = await resolve_dict_source_ids(db)
+            dict_codes = [code for code in DICTS if code in available]
         finally:
             await db.close()
     except Exception:
-        lastmod = ""
+        pass
 
     lm = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
     urls = [f"  <url><loc>{base}/</loc>{lm}<priority>1.0</priority></url>"]
@@ -211,6 +298,9 @@ async def sitemap_core():
         urls.append(f"  <url><loc>{base}/compare/{work_slug}</loc>{lm}<priority>0.9</priority></url>")
     for slug in POPULAR_TERMS:
         urls.append(f"  <url><loc>{base}/q/{slug}</loc>{lm}<priority>0.9</priority></url>")
+    urls.append(f"  <url><loc>{base}/slovari</loc>{lm}<priority>0.9</priority></url>")
+    for code in dict_codes:
+        urls.append(f"  <url><loc>{base}/slovari/{code}</loc>{lm}<priority>0.8</priority></url>")
     return _xml_response(_render_urlset(urls))
 
 

@@ -149,3 +149,31 @@ async def test_slovari_not_swallowed_by_search_catchall(client):
 async def test_entry_404_unknown_headword(client):
     r = await client.get("/slovari/frish/zzzznotaword")
     assert r.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_dict_sitemap_shard_lists_letter_and_headword_pages(client):
+    """H7877 — `/sitemap-dict/{code}.xml` submits this dictionary's pages."""
+    import xml.etree.ElementTree as ET
+    import app.routers.seo_dict as seo_dict
+    seo_dict._dict_shard_cache.clear()
+    r = await client.get("/sitemap-dict/frish.xml")
+    assert r.status_code == 200
+    ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    locs = [e.text for e in ET.fromstring(r.text).iter(ns + "loc")]
+    assert "/slovari/frish" in locs
+    assert "/slovari/frish/deva" in locs         # headword page (SLP1 slug)
+    assert all(loc.startswith("/slovari/frish") for loc in locs)
+    # Frish headwords are stored slash-wrapped, so H7790's bucket_of puts the
+    # whole dictionary into one "/" bucket (live: /slovari/frish/a//). A
+    # non-letter bucket has no resolvable page, so it is never submitted.
+    assert not any("/a/%2F" in loc or loc.endswith("/a//") for loc in locs)
+    # Helper / query-shaped pages are noindex and never submitted.
+    assert not any("/lookup" in loc or "/ru/" in loc for loc in locs)
+    # Helper / query-shaped pages are noindex and never submitted.
+    assert not any("/lookup" in loc or "/ru/" in loc for loc in locs)
+    # Every dictionary in the corpus gets its own shard headed by its page.
+    for code in ("kochergina", "kossovich", "knauer", "slovar-smirnova"):
+        r = await client.get(f"/sitemap-dict/{code}.xml")
+        assert r.status_code == 200
+        assert f"/slovari/{code}" in r.text

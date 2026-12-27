@@ -1,5 +1,13 @@
 from pydantic_settings import BaseSettings
-from pydantic import ConfigDict
+from pydantic import ConfigDict, field_validator
+
+import logging
+import re
+
+# Site description: a Russian sentence. The site is `lang="ru"` end to end.
+DEFAULT_SITE_DESCRIPTION = "Поисковая система по санскрито-русскому параллельному корпусу: «Бхагавадгита», «Махабхарата», упанишады и другие тексты."
+_CYRILLIC = re.compile(r"[А-Яа-яЁё]")
+
 
 class Settings(BaseSettings):
     APP_ENV: str = "development"
@@ -17,7 +25,26 @@ class Settings(BaseSettings):
 
     # Funnel / marketing
     SYSTEMA_SANSCRITICUM_URL: str = ""
-    SITE_DESCRIPTION: str = "Поисковая система по санскрито-русскому параллельному корпусу: «Бхагавадгита», «Махабхарата», упанишады и другие тексты."
+    SITE_DESCRIPTION: str = DEFAULT_SITE_DESCRIPTION
+
+    @field_validator("SITE_DESCRIPTION")
+    @classmethod
+    def _russian_description(cls, value: str) -> str:
+        """Keep the meta description Russian (H7877).
+
+        The live `.env` once carried a Latin-transliteration placeholder
+        (`Poiskovaya sistema po …`), which every page then served as its meta
+        description. A value without a single Cyrillic letter is never a
+        Russian description, so it is ignored in favour of the built-in
+        default — with a warning, never silently.
+        """
+        if _CYRILLIC.search(value):
+            return value
+        logging.getLogger(__name__).warning(
+            "SITE_DESCRIPTION has no Cyrillic letters — ignoring the "
+            "configured value and using the built-in Russian default"
+        )
+        return DEFAULT_SITE_DESCRIPTION
 
     # Offline search packs (built by scripts/build_offline_pack.py)
     OFFLINE_PACKS_DIR: str = "offline-packs"
@@ -34,7 +61,7 @@ class Settings(BaseSettings):
     AI_PROVIDER: str = "openai-compatible"
     AI_BASE_URL: str = ""
     AI_API_KEY: str = ""
-    AI_MODEL: str = "gpt-3.5-turbo" # or local model name
+    AI_MODEL: str = "gpt-3.5-turbo"  # or local model name
 
     # AI spend policy (H2866) — deny by default. Enforced in
     # app/services/ai_policy.py before ANY provider HTTP request; see that
@@ -75,9 +102,7 @@ class Settings(BaseSettings):
     AI_CACHE_ENABLED: bool = True
     AI_CACHE_TTL_DAYS: int = 30
 
-    model_config = ConfigDict(
-        env_file=".env",
-        extra="allow"
-    )
+    model_config = ConfigDict(env_file=".env", extra="allow")
+
 
 settings = Settings()
