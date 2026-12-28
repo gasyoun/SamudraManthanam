@@ -4,9 +4,9 @@ name: CodeQL
 # Pinned actions, read-only top-level tokens, one scoped write at job level.
 on:
   push:
-    branches: [main, master]
+    branches: [main, main]
   pull_request:
-    branches: [main, master]
+    branches: [main, main]
   schedule:
     - cron: '30 2 * * 6'
 

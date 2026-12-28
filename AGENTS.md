@@ -1,4 +1,5 @@
 # AGENTS.md — SamudraManthanam
+_Created: 15-12-2026 · Last updated: 15-12-2026_
 
 This file orients Codex and other non-Claude agent sessions. The section between the generated-block markers is machine-owned (regenerated from Uprava; hand edits there are overwritten) — add repo-curated content OUTSIDE the markers.
 
@@ -28,3 +29,5 @@ convention. Full detail:
 - [`docs/agents/issue-tracker.md`](https://github.com/gasyoun/SamudraManthanam/blob/main/docs/agents/issue-tracker.md)
 - [`docs/agents/triage-labels.md`](https://github.com/gasyoun/SamudraManthanam/blob/main/docs/agents/triage-labels.md)
 - [`docs/agents/domain.md`](https://github.com/gasyoun/SamudraManthanam/blob/main/docs/agents/domain.md)
+
+_Dr. Mārcis Gasūns_
