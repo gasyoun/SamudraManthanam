@@ -72,6 +72,18 @@ async def setup_test_db(test_db):
     settings.DB_PATH = test_db
 
 
+@pytest.fixture(autouse=True)
+def _fresh_seo_parallel_memo():
+    """`/sitemap-sources.xml` memoises its parallel-source classification per
+    process (`app.routers.seo`). Tests edit the corpus directly, so every test
+    starts and ends with an empty memo."""
+    from app.routers import seo
+
+    seo._reset_parallel_cache()
+    yield
+    seo._reset_parallel_cache()
+
+
 #: Prices for the fake models the test-suite talks to. Real numbers are a
 #: deployment concern (`AI_MODEL_PRICES`); these exist only so the H2866
 #: spend policy can price a mocked call. Deliberately cheap so the default

@@ -8,6 +8,9 @@ The per-dictionary shards (`/sitemap-dict/{code}.xml`) live in
 `app.routers.seo_dict` and import this module's helpers.
 """
 
+import asyncio
+import time
+
 from fastapi import APIRouter
 from fastapi.responses import Response
 
@@ -172,52 +175,122 @@ async def _fetch_source_slugs(db) -> list[str]:
         return [row[0] for row in await cursor.fetchall()]
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Parallel-source classification — ONE pass, memoised (H7877, 28-12-2026).
+#
+# `corpus_lines` is an FTS5 virtual table whose `source_id` and `line_html`
+# columns are both UNINDEXED: no predicate on them can seek, each one is a
+# linear pass over every row. The first version of this helper ran a
+# correlated `EXISTS (… line_html LIKE '%chapter_block iast%')` per source,
+# i.e. one full pass per source that has no marker line. On the ~120k-line,
+# mostly-parallel corpus it was written for that was cheap. After the
+# 16-12-2026 re-ingest (744,151 rows, 235 sources, only 4 of them parallel)
+# it made /sitemap-sources.xml take minutes — nginx has logged 499s for that
+# route since 17-12-2026.
+#
+# Now one pass classifies every source. Measured on the production corpus
+# (read-only backup, 28-12-2026): 0.53 s over 236 MB of `line_html`. The
+# result is memoised per process while `corpus_meta.generated_at` is
+# unchanged, the route waits for the pass no longer than
+# `_PARALLEL_SCAN_BUDGET_S`, and a failed pass is not retried for
+# `_PARALLEL_RETRY_S` — so the route can no longer hang or pile up.
+# ──────────────────────────────────────────────────────────────────────────────
+
+_PARALLEL_SCAN_BUDGET_S = 15.0   # the sitemap never waits longer than this
+_PARALLEL_CACHE_TTL_S = 600.0    # a successful pass is reused this long
+_PARALLEL_RETRY_S = 60.0         # a failed / timed-out pass is retried no sooner
+
+# Exactly ONE linear scan of the FTS5 table. `test_sitemap_sources_scan.py`
+# pins this to a single un-correlated scan in the query plan.
+_PARALLEL_SOURCE_IDS_SQL = """
+    SELECT cl.source_id FROM corpus_lines cl
+    WHERE cl.line_html LIKE '%chapter_block iast%'
+      AND cl.source_id IS NOT NULL
+"""
+
+_parallel_cache: dict = {}  # {gen, ids, ts, ok} — the last pass, see the note
+
+
+def _reset_parallel_cache() -> None:
+    """Forget the memoised classification (tests, or after a direct DB edit)."""
+    _parallel_cache.clear()
+
+
+async def _generated_at(db) -> str:
+    """Full `corpus_meta.generated_at` value, or `""` (cheap indexed read)."""
+    try:
+        async with db.execute(
+            "SELECT value FROM corpus_meta WHERE key = 'generated_at'"
+        ) as cursor:
+            row = await cursor.fetchone()
+        return str(row[0]) if row and row[0] else ""
+    except Exception:
+        return ""
+
+
+def _memoised_ids(gen: str) -> set[int] | None:
+    """Memoised id-set for `gen` while it is fresh, else `None`."""
+    c = _parallel_cache
+    if not c or c["gen"] != gen:
+        return None
+    ttl = _PARALLEL_CACHE_TTL_S if c["ok"] else _PARALLEL_RETRY_S
+    if time.monotonic() - c["ts"] >= ttl:
+        return None
+    return set(c["ids"])
+
+
+async def _parallel_source_ids(db) -> set[int]:
+    """IDs of the sources that carry at least one `chapter_block iast` line.
+
+    One pass + memo (see the note above). Empty set when the pass fails or
+    exceeds `_PARALLEL_SCAN_BUDGET_S` — the sitemap must still serve.
+    """
+    gen = await _generated_at(db)
+    hit = _memoised_ids(gen)
+    if hit is not None:
+        return hit
+    ok, ids = False, []
+    try:
+        rows = await asyncio.wait_for(_scan_parallel_ids(db), _PARALLEL_SCAN_BUDGET_S)
+        ok, ids = True, [row[0] for row in rows]
+    except Exception:
+        pass
+    _parallel_cache.update(gen=gen, ids=ids, ts=time.monotonic(), ok=ok)
+    return set(ids)
+
+
+async def _scan_parallel_ids(db) -> list:
+    """The single linear pass itself; raises on error or on budget expiry."""
+    async with db.execute(_PARALLEL_SOURCE_IDS_SQL) as cursor:
+        return await cursor.fetchall()
+
+
 async def _fetch_parallel_source_slugs(db) -> set[str]:
     """Return slugs of sources whose corpus_lines carry the `chapter_block
     iast` marker — i.e. parallel-content sources that earn hreflang
-    alternates in the sitemap.
+    alternates in the sitemap. Memoised single pass, see the note above.
     """
     try:
-        sql = """
-            SELECT s.slug FROM sources s
-            WHERE s.slug IS NOT NULL AND s.slug != ''
-              AND EXISTS (
-                SELECT 1 FROM corpus_lines cl
-                WHERE cl.source_id = s.id
-                  AND cl.line_html LIKE '%chapter_block iast%'
-                LIMIT 1
-              )
-        """
-        async with db.execute(sql) as cursor:
+        ids = sorted(await _parallel_source_ids(db))
+        if not ids:
+            return set()
+        marks = ",".join("?" * len(ids))
+        async with db.execute(
+            "SELECT slug FROM sources "
+            "WHERE slug IS NOT NULL AND slug != '' AND id IN ({})".format(marks),
+            ids,
+        ) as cursor:
             return {row[0] for row in await cursor.fetchall()}
     except Exception:
         return set()
 
 
 async def _fetch_parallel_source_ids(db) -> set[int]:
-    """Return the set of source IDs whose corpus_lines contain at least one
-    `chapter_block iast` marker — i.e. sources that have parallel Sanskrit +
-    Russian content and therefore deserve hreflang alternates in the sitemap.
-
-    Single SQL pass with EXISTS + LIMIT 1 short-circuit, so per-source work
-    stops at the first qualifying line. On the live ~120k-line corpus this
-    runs in well under a second; not worth pre-computing a column for now.
+    """Legacy numeric-ID twin of `_fetch_parallel_source_slugs`, retained for
+    tests. Same memoised single pass — never a per-source scan.
     Fails soft to an empty set so the sitemap still serves on errors.
     """
-    try:
-        sql = """
-            SELECT s.id FROM sources s
-            WHERE EXISTS (
-                SELECT 1 FROM corpus_lines cl
-                WHERE cl.source_id = s.id
-                  AND cl.line_html LIKE '%chapter_block iast%'
-                LIMIT 1
-            )
-        """
-        async with db.execute(sql) as cursor:
-            return {row[0] for row in await cursor.fetchall()}
-    except Exception:
-        return set()
+    return await _parallel_source_ids(db)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
