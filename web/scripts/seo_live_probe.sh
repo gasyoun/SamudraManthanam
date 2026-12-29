@@ -109,10 +109,33 @@ for c in frish kochergina kossovich knauer slovar-smirnova; do
   python3 -c "import xml.etree.ElementTree as E,sys; E.parse(sys.argv[1])" "$T/d_$c.xml" 2>/dev/null && wf=well-formed || wf=MALFORMED
   echo "--- shard $c: http=$code urls=$n letter_pages=$letters $wf"
   [ "${code%% *}" = 200 ] && [ "$wf" = well-formed ] && [ "$n" -ge 1 ] && ok "shard $c serves (>=1 url, <= 50000: $([ "$n" -le 50000 ] && echo yes || echo NO))" || bad "shard $c"
+  # H9425: a shard with 0 letter pages means bucket_of collapsed the dictionary
+  # into one non-letter bucket (Frish and Knauer shipped exactly that).
+  [ "$letters" -ge 1 ] && ok "shard $c carries letter pages ($letters)" || bad "shard $c carries 0 letter pages"
 done
 echo "--- shard total urls: $(cat "$T"/d_*.xml | grep -o '<url>' | wc -l | tr -d ' ')  (57,736 headwords expected across shards)"
 echo "--- raw head of kochergina shard:"; head -c 330 "$T/d_kochergina.xml"; echo
 echo "--- Frish: non-letter bucket must not be submitted:"; grep -c -E '/a/%2F|/a//<|/a//<' "$T/d_frish.xml" | sed 's/^/    garbage letter urls: /'
+
+# 5c) H9425: every letter page the Frish and Knauer shards submit must
+#     resolve 200, declare a canonical and not be noindex. The list is read
+#     from the shard that was just fetched, never hard-coded.
+for c in frish knauer; do
+  grep -o '<url><loc>[^<]*/a/[^<]*</loc>' "$T/d_$c.xml" | sed -e 's/^<url><loc>//' -e 's#</loc>$//' > "$T/letters_$c.txt"
+  lp_n=0; lp_bad=0
+  while IFS= read -r loc; do
+    [ -n "$loc" ] || continue
+    lp_n=$((lp_n+1))
+    case "$loc" in http*) url="$loc";; *) url="$BASE$loc";; esac
+    out=$(curl -sS -m "${LETTER_TIMEOUT:-20}" -o "$T/lp.html" -w '%{http_code} %{time_total}s' "$url" 2>&1); rc=$?
+    if [ $rc -ne 0 ] || [ "${out%% *}" != 200 ]; then
+      bad "letter page ${loc#"$BASE"} -> ${out:-no answer (curl rc=$rc)}"; lp_bad=$((lp_bad+1))
+    elif ! grep -q 'rel="canonical"' "$T/lp.html" || grep -q 'name="robots" content="noindex' "$T/lp.html"; then
+      bad "letter page ${loc#"$BASE"}: canonical missing or noindex"; lp_bad=$((lp_bad+1))
+    fi
+  done < "$T/letters_$c.txt"
+  if [ "$lp_n" -ge 1 ] && [ $lp_bad -eq 0 ]; then ok "shard $c: all $lp_n letter pages resolve 200 with a canonical"; fi
+done
 
 # 6) a submitted headword page really resolves 200 with canonical
 code=$(get "/slovari/kochergina/a/a" letter.html); echo "--- GET /slovari/kochergina/a/a -> $code"

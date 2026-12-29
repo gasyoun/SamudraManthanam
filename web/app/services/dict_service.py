@@ -19,6 +19,7 @@ silently dropped.
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -72,9 +73,16 @@ ALPHABET_ORDER = (
     "k kh g gh ṅ c ch j jh ñ ṭ ṭh ḍ ḍh ṇ t th d dh n "
     "p ph b bh m y r l v ś ṣ s h"
 ).split()
-_VOWEL_BUCKETS = ("a", "ā", "i", "ī", "u", "ū", "ṛ", "ṝ", "ḷ", "e", "ai", "o", "au")
-_CONSONANT_BUCKETS = tuple(
-    l for l in ALPHABET_ORDER if l not in _VOWEL_BUCKETS
+# Buckets that get a letter page of their own but hold no slot in the
+# varṇamālā ordering: they sort after every single letter.
+_COMPOUND_BUCKETS = ("kṣ", "jñ")
+# Longest prefix first, so `kh` wins over `k` and `ai` over `a`. H7790
+# iterated the one-letter `a` before `ai`/`au` and `k` before `kh`, so none
+# of the two-letter letters below was ever reached (only `kṣ` and `jñ`,
+# which it tried first) and every aspirate shared its page with the
+# unaspirated stop (H9425).
+_BUCKET_MATCH_ORDER: tuple[str, ...] = tuple(
+    sorted((*_COMPOUND_BUCKETS, *ALPHABET_ORDER), key=len, reverse=True)
 )
 
 # IAST → SLP1 via the library; Cyrillic translit of Sanskrit is matched
@@ -116,19 +124,23 @@ def deva_to_iast(deva: str) -> str:
     return sanscript.transliterate(deva, DEVANAGARI, IAST)
 
 
+def _sort_headword(iast: str) -> str:
+    """The key a headword cell is bucketed and sorted by.
+
+    Frish and Knauer store every headword slash-wrapped (`/a-/ /an-/`), so
+    keying off the raw cell put both dictionaries into one "/" bucket and
+    their sitemap shards carried no letter page at all (H9425). Slashes come
+    off, the cell is NFC and lower-case: `Īdṛkṣa` buckets with `ī`.
+    """
+    return unicodedata.normalize("NFC", _strip_slashes(iast or "")).lower()
+
+
 def bucket_of(iast: str) -> str:
-    """Bucket an IAST headword into its varṇamālā letter."""
-    w = iast.strip().lower()
+    """Bucket a headword cell into its varṇamālā letter (longest match)."""
+    w = _sort_headword(iast)
     if not w:
         return "?"
-    for b in ("kṣ", "jñ",) or ():
-        if w.startswith(b):
-            return b
-    # two-letter vowel buckets first
-    for b in _VOWEL_BUCKETS:
-        if w.startswith(b):
-            return b
-    for b in _CONSONANT_BUCKETS:
+    for b in _BUCKET_MATCH_ORDER:
         if w.startswith(b):
             return b
     return w[0]
@@ -138,8 +150,9 @@ ALPHABET_POSITION = {b: i for i, b in enumerate(ALPHABET_ORDER)}
 
 
 def alphabet_sort_key(iast: str):
+    """(bucket position, normalised headword, raw cell) — varṇamālā order."""
     b = bucket_of(iast)
-    return (ALPHABET_POSITION.get(b, len(ALPHABET_ORDER)), iast)
+    return (ALPHABET_POSITION.get(b, len(ALPHABET_ORDER)), _sort_headword(iast), iast)
 
 
 def has_devanagari(s: str) -> bool:

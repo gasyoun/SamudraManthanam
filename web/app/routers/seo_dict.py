@@ -67,10 +67,13 @@ async def sitemap_dict_shard(code: str):
             _dict_shard_cache[code] = (cache_key, _render_urlset([]))
             return _xml_response(_dict_shard_cache[code][1])
         lm = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
-        # Only real letter buckets get a page. `bucket_of` keys off the raw
-        # headword, so a dictionary whose headwords carry a wrapping
-        # character collapses into one non-letter bucket (Frish: "/"); that
-        # URL does not resolve, and every headword page is listed anyway.
+        # Only real letter buckets get a page. `bucket_of` strips the
+        # slash-wrapping Frish and Knauer store around every headword and
+        # matches the longest letter first (H9425); until it did, both
+        # dictionaries collapsed into one "/" bucket and their shards
+        # carried no letter page at all. A bucket that is still not a
+        # letter (Knauer's hyphen-led suffix headwords) has no letter page
+        # in the sitemap, and every headword page is listed anyway.
         letters = [
             entry["letter"]
             for entry in dict_service.alphabet_index(entries)
