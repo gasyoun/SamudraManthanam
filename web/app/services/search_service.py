@@ -34,13 +34,22 @@ def escape_fts(term: str, whole_word: bool = False) -> str:
         parts.append(f'"{safe}"' if whole_word else f'"{safe}"*')
     return " AND ".join(parts)
 
-async def search_plain(db: aiosqlite.Connection, query: str, case_sensitive: bool, whole_word: bool, source_ids: Optional[List[int]], limit: int) -> List[Dict[str, Any]]:
-    queries = [q.strip() for q in query.split('\n') if q.strip()]
+def plain_fts_expression(term: str, whole_word: bool) -> Optional[str]:
+    """FTS5 MATCH text for a plain query — one phrase per line, OR-joined —
+    or `None` for a blank query. Shared by `search_plain` and the page's hit
+    count (H9428) so the two can never disagree about what matches."""
+    queries = [q.strip() for q in term.split('\n') if q.strip()]
     if not queries:
-        return []
+        return None
+    return " OR ".join(escape_fts(q, whole_word) for q in queries)
 
-    fts_parts = [escape_fts(q, whole_word) for q in queries]
-    fts_query = " OR ".join(fts_parts)
+
+async def search_plain(db: aiosqlite.Connection, query: str, case_sensitive: bool, whole_word: bool, source_ids: Optional[List[int]], limit: int, offset: int = 0) -> List[Dict[str, Any]]:
+    fts_query = plain_fts_expression(query, whole_word)
+    if fts_query is None:
+        return []
+    # The case/whole-word filter below re-tests each line against these.
+    queries = [q.strip() for q in query.split('\n') if q.strip()]
 
     source_filter = ""
     params = [fts_query]
@@ -53,13 +62,19 @@ async def search_plain(db: aiosqlite.Connection, query: str, case_sensitive: boo
         params.extend(source_ids)
 
     needs_python_filter = case_sensitive or whole_word
+    # `offset` is the page window (H9428). Without a Python filter SQLite
+    # applies it (`LIMIT ? OFFSET ?`). With one the window is taken from the
+    # FILTERED rows, so the over-fetch has to cover everything it skips.
     if needs_python_filter:
         # Over-fetch so Python filtering can still fill `limit` results.
         # FTS5 returns case-insensitive candidates; Python narrows to correct case/boundary.
-        sql_limit = min(limit * 10, 50000)
+        sql_limit = min((offset + limit) * 10, 50000)
+        sql_offset = 0
     else:
         sql_limit = limit
+        sql_offset = offset
     params.append(sql_limit)
+    params.append(sql_offset)
 
     # Rowid order is display order only when the corpus layout was verified
     # (app/services/display_order.py). Unverified corpora keep the exact
@@ -83,7 +98,7 @@ async def search_plain(db: aiosqlite.Connection, query: str, case_sensitive: boo
         WHERE corpus_lines MATCH ?
         {source_filter}
         ORDER BY {order_by}
-        LIMIT ?
+        LIMIT ? OFFSET ?
     """
 
     async with db.execute(sql, params) as cursor:
@@ -116,9 +131,9 @@ async def search_plain(db: aiosqlite.Connection, query: str, case_sensitive: boo
                     break
         if matched:
             filtered.append(r)
-            if len(filtered) >= limit:
+            if len(filtered) >= offset + limit:
                 break
-    return filtered
+    return filtered[offset:offset + limit]
 
 
 async def search_regex(db: aiosqlite.Connection, pattern: str, case_sensitive: bool, source_ids: Optional[List[int]], limit: int) -> Dict[str, Any]:

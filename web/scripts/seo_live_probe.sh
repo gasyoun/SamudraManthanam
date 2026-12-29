@@ -39,6 +39,14 @@ grep -n -i 'name="robots"' "$T/s.html" | cut -c1-160
 [ "${code%% *}" = 200 ] && grep -q 'name="robots" content="noindex,follow"' "$T/s.html" && ok "/s/ result page: noindex,follow" || bad "/s/ result page: http=$code"
 code=$(get "/s/svasti" s2.html); echo "--- GET /s/svasti -> $code"
 grep -q 'name="robots" content="noindex,follow"' "$T/s2.html" && ok "/s/svasti (pretty path): noindex,follow" || bad "/s/svasti noindex"
+# H9428 (29-12-2026): the result page is bounded — under 500 KB and under 2 s.
+# It used to ship every hit in one document: 5,771,270 B, 7.2 s on a retry.
+sz=$(wc -c < "$T/s2.html" | tr -d ' '); pt="${code#* }"
+if [ "${code%% *}" = 200 ] && [ "$sz" -lt 500000 ] && awk -v t="$pt" 'BEGIN{exit !(t+0 < 2)}'; then
+  ok "/s/svasti is bounded: ${sz} B in ${pt}s (< 500000 B, < 2 s)"
+else
+  bad "/s/svasti unbounded: http=$code bytes=$sz (limits: < 500000 B, < 2 s)"
+fi
 echo "--- robots.txt (must NOT disallow /s/, else the tag is never seen):"
 get /robots.txt robots.txt >/dev/null; cat "$T/robots.txt"
 grep -q -i -E '^Disallow: /s' "$T/robots.txt" && bad "robots.txt blocks /s/" || ok "robots.txt leaves /s/ crawlable"
@@ -114,6 +122,20 @@ for c in frish kochergina kossovich knauer slovar-smirnova; do
   [ "$letters" -ge 1 ] && ok "shard $c carries letter pages ($letters)" || bad "shard $c carries 0 letter pages"
 done
 echo "--- shard total urls: $(cat "$T"/d_*.xml | grep -o '<url>' | wc -l | tr -d ' ')  (57,736 headwords expected across shards)"
+# H9428 (29-12-2026): every dictionary shard answers in under 2 s, on two
+# consecutive passes. A cold worker (two per deploy) used to stack one full
+# unindexed pass per request on the event loop — 12.7 s for kochergina right
+# after the 28-12-2026 deploy; builds are coalesced and rendered off-loop now.
+for pass in 1 2; do
+  slow=0
+  for c in frish kochergina kossovich knauer slovar-smirnova; do
+    out=$(curl -sS -m "${CHILD_TIMEOUT:-25}" -o /dev/null -w '%{http_code} %{time_total}' "$BASE/sitemap-dict/$c.xml"); rc=$?
+    if [ $rc -ne 0 ] || [ "${out%% *}" != 200 ] || ! awk -v t="${out#* }" 'BEGIN{exit !(t+0 < 2)}'; then
+      bad "shard timing pass $pass: $c -> ${out:-no answer (curl rc=$rc)} (limit: < 2 s)"; slow=$((slow+1))
+    fi
+  done
+  [ $slow -eq 0 ] && ok "shard timing pass $pass: all 5 shards under 2 s"
+done
 echo "--- raw head of kochergina shard:"; head -c 330 "$T/d_kochergina.xml"; echo
 echo "--- Frish: non-letter bucket must not be submitted:"; grep -c -E '/a/%2F|/a//<|/a//<' "$T/d_frish.xml" | sed 's/^/    garbage letter urls: /'
 

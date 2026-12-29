@@ -76,12 +76,16 @@ async def setup_test_db(test_db):
 def _fresh_seo_parallel_memo():
     """`/sitemap-sources.xml` memoises its parallel-source classification per
     process (`app.routers.seo`). Tests edit the corpus directly, so every test
-    starts and ends with an empty memo."""
-    from app.routers import seo
+    starts and ends with an empty memo. The dictionary shard memo, its
+    per-shard locks and retry gate go with it (H9428): a lock is bound to the
+    loop it first contends on, and TestClient uses a fresh loop per request."""
+    from app.routers import seo, seo_dict
 
     seo._reset_parallel_cache()
+    seo_dict._reset_dict_shard_cache()
     yield
     seo._reset_parallel_cache()
+    seo_dict._reset_dict_shard_cache()
 
 
 #: Prices for the fake models the test-suite talks to. Real numbers are a

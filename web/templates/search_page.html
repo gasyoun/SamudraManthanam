@@ -79,9 +79,17 @@
 
     {% if query %}
         <div class="site-stats">
+            {# H9428: a page shows one window of the hits. The total is exact
+               whenever it was cheap to count; otherwise the window is all the
+               page claims. #}
             {% if total %}
-                Найдено <strong>{{ total }}</strong> {{ 'результат' if total == 1 else ('результата' if total < 5 else 'результатов') }}
-                {% if elapsed_ms %}за {{ '%.0f' % elapsed_ms }} мс{% endif %}.
+                {% if total_exact %}
+                    Найдено <strong>{{ total }}</strong> {{ 'результат' if total == 1 else ('результата' if total < 5 else 'результатов') }}
+                    {%- if has_prev or has_next %} · показаны {{ shown_first }}–{{ shown_last }}{% endif %}
+                {% else %}
+                    Показаны результаты <strong>{{ shown_first }}–{{ shown_last }}</strong> · есть ещё
+                {% endif %}
+                {%- if elapsed_ms %} · за {{ '%.0f' % elapsed_ms }} мс{% endif %}.
             {% else %}
                 Ничего не найдено по запросу «{{ query }}».
             {% endif %}
@@ -92,6 +100,13 @@
         {% if results_fragment %}
             {# safe: results_fragment is produced by html_service.render_fragment #}
             {{ results_fragment | safe }}
+            {% if has_prev or has_next %}
+            <nav class="search-pager" aria-label="Страницы результатов" style="display:flex;gap:1rem;align-items:center;margin:1rem 0 0.5rem;">
+                {% if has_prev %}<a rel="prev" href="{{ prev_url }}">← Предыдущая</a>{% endif %}
+                <span>Страница {{ page }}{% if pages %} из {{ pages }}{% endif %}</span>
+                {% if has_next %}<a rel="next" href="{{ next_url }}">Следующая →</a>{% endif %}
+            </nav>
+            {% endif %}
         {% elif query and not total %}
             <div class="site-empty">
                 <p>Попробуйте изменить условия поиска или проверить правильность написания.</p>
@@ -128,7 +143,7 @@
   },
   "mainEntity": {
     "@type": "ItemList",
-    "numberOfItems": {{ total }}
+    "numberOfItems": {{ shown_last - shown_first + 1 if shown_last else 0 }}
   }
 }
 </script>
