@@ -197,8 +197,9 @@ async def test_dict_sitemap_shard_lists_letter_and_headword_pages(client):
 # while the other three dictionaries had 6–45. Both dictionaries store every
 # headword slash-wrapped (`/deva/`) and `bucket_of` keyed off the raw cell,
 # so all 8,156 Frish and 3,271 Knauer entries fell into one "/" bucket. The
-# same loop tried `k` before `kh` and `a` before `ai`, so no two-letter
-# bucket was ever reached in any dictionary.
+# same loop tried `k` before `kh` and `a` before `ai`, so none of the
+# two-letter letters of the varṇamālā was ever reached in any dictionary
+# (only `kṣ` and `jñ`, which it tried first).
 
 
 @pytest.mark.parametrize("cell, bucket", [

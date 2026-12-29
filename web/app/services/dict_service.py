@@ -77,9 +77,10 @@ ALPHABET_ORDER = (
 # varṇamālā ordering: they sort after every single letter.
 _COMPOUND_BUCKETS = ("kṣ", "jñ")
 # Longest prefix first, so `kh` wins over `k` and `ai` over `a`. H7790
-# iterated the one-letter `a` before `ai`/`au` and `k` before `kh`, so no
-# two-letter bucket was ever reached and every aspirate shared its page with
-# the unaspirated stop (H9425).
+# iterated the one-letter `a` before `ai`/`au` and `k` before `kh`, so none
+# of the two-letter letters below was ever reached (only `kṣ` and `jñ`,
+# which it tried first) and every aspirate shared its page with the
+# unaspirated stop (H9425).
 _BUCKET_MATCH_ORDER: tuple[str, ...] = tuple(
     sorted((*_COMPOUND_BUCKETS, *ALPHABET_ORDER), key=len, reverse=True)
 )

@@ -12,11 +12,13 @@
 
   The bucket key is now the cell with the slashes removed, in NFC and
   lower-case (`_sort_headword`): `Īdṛkṣa` buckets with `ī`, `/a-/ /an-/`
-  with `a`. The same loop tried `k` before `kh` and `a` before `ai`, so no
-  two-letter bucket was ever reached in any dictionary — every aspirate
-  shared its page with the unaspirated stop. Buckets are now tried longest
-  first (`kṣ`, `jñ`, `ai`, `au`, `kh`, … before the single letters), which
-  is what the varṇamālā ordering in `ALPHABET_ORDER` already assumed.
+  with `a`. The same loop tried `k` before `kh` and `a` before `ai`, so none
+  of the two-letter letters of the varṇamālā (`kh` … `bh`, `ai`, `au`) was
+  ever reached in any dictionary — only `kṣ` and `jñ`, which it tried first —
+  and every aspirate shared its page with the unaspirated stop. Buckets are
+  now tried longest first (`kṣ`, `jñ`, `ai`, `au`, `kh`, … before the single
+  letters), which is what the varṇamālā ordering in `ALPHABET_ORDER` already
+  assumed.
 
   Letter pages per shard, computed on the tracked jsonl with the production
   parser: Frish 0 → 39, Knauer 0 → 40, Kochergina 36 → 48, Kossovich 6 →
