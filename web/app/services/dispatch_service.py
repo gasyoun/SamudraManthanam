@@ -4,13 +4,14 @@ from app.models import SearchMode
 from app.services.search_service import search_plain, search_regex
 from app.services.morph_service import search_morphological
 
+
 async def dispatch_search(
-    db: aiosqlite.Connection, 
-    query: str, 
-    mode: SearchMode, 
-    case_sensitive: bool = False, 
-    whole_word: bool = False, 
-    source_ids: Optional[List[int]] = None, 
+    db: aiosqlite.Connection,
+    query: str,
+    mode: SearchMode,
+    case_sensitive: bool = False,
+    whole_word: bool = False,
+    source_ids: Optional[List[int]] = None,
     limit: int = 5000,
     offset: int = 0,
 ) -> Dict[str, Any]:
@@ -25,24 +26,27 @@ async def dispatch_search(
     page rendered the whole ceiling in one document.
     """
     search_metadata = None
-    
+
     if mode == SearchMode.plain:
-        results = await search_plain(db, query, case_sensitive, whole_word, source_ids, limit, offset)
+        results = await search_plain(
+            db, query, case_sensitive, whole_word, source_ids, limit, offset
+        )
     elif mode == SearchMode.regex:
-        regex_data = await search_regex(db, query, case_sensitive, source_ids, min(limit + offset, 5000))
+        regex_data = await search_regex(
+            db, query, case_sensitive, source_ids, min(limit + offset, 5000)
+        )
         results = regex_data["results"][offset:]
         search_metadata = regex_data["search_metadata"]
     elif mode == SearchMode.morphological:
-        morph_data = await search_morphological(db, query, source_ids, min(limit + offset, 5000))
+        morph_data = await search_morphological(
+            db, query, source_ids, min(limit + offset, 5000)
+        )
         results = morph_data["results"][offset:]
         search_metadata = {
             "stems": morph_data["stems"],
-            "variants": morph_data["variants"]
+            "variants": morph_data["variants"],
         }
     else:
         results = []
-        
-    return {
-        "results": results,
-        "search_metadata": search_metadata
-    }
+
+    return {"results": results, "search_metadata": search_metadata}

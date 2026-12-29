@@ -34,22 +34,31 @@ def escape_fts(term: str, whole_word: bool = False) -> str:
         parts.append(f'"{safe}"' if whole_word else f'"{safe}"*')
     return " AND ".join(parts)
 
+
 def plain_fts_expression(term: str, whole_word: bool) -> Optional[str]:
     """FTS5 MATCH text for a plain query — one phrase per line, OR-joined —
     or `None` for a blank query. Shared by `search_plain` and the page's hit
     count (H9428) so the two can never disagree about what matches."""
-    queries = [q.strip() for q in term.split('\n') if q.strip()]
+    queries = [q.strip() for q in term.split("\n") if q.strip()]
     if not queries:
         return None
     return " OR ".join(escape_fts(q, whole_word) for q in queries)
 
 
-async def search_plain(db: aiosqlite.Connection, query: str, case_sensitive: bool, whole_word: bool, source_ids: Optional[List[int]], limit: int, offset: int = 0) -> List[Dict[str, Any]]:
+async def search_plain(
+    db: aiosqlite.Connection,
+    query: str,
+    case_sensitive: bool,
+    whole_word: bool,
+    source_ids: Optional[List[int]],
+    limit: int,
+    offset: int = 0,
+) -> List[Dict[str, Any]]:
     fts_query = plain_fts_expression(query, whole_word)
     if fts_query is None:
         return []
     # The case/whole-word filter below re-tests each line against these.
-    queries = [q.strip() for q in query.split('\n') if q.strip()]
+    queries = [q.strip() for q in query.split("\n") if q.strip()]
 
     source_filter = ""
     params = [fts_query]
@@ -119,7 +128,11 @@ async def search_plain(db: aiosqlite.Connection, query: str, case_sensitive: boo
             if whole_word:
                 # Each token must appear as a whole word independently (not as a phrase)
                 if all(
-                    _stdlib_re.search(rf'\b{_stdlib_re.escape(w)}\b', text, 0 if case_sensitive else _stdlib_re.IGNORECASE)
+                    _stdlib_re.search(
+                        rf"\b{_stdlib_re.escape(w)}\b",
+                        text,
+                        0 if case_sensitive else _stdlib_re.IGNORECASE,
+                    )
                     for w in words
                 ):
                     matched = True
@@ -133,10 +146,16 @@ async def search_plain(db: aiosqlite.Connection, query: str, case_sensitive: boo
             filtered.append(r)
             if len(filtered) >= offset + limit:
                 break
-    return filtered[offset:offset + limit]
+    return filtered[offset : offset + limit]
 
 
-async def search_regex(db: aiosqlite.Connection, pattern: str, case_sensitive: bool, source_ids: Optional[List[int]], limit: int) -> Dict[str, Any]:
+async def search_regex(
+    db: aiosqlite.Connection,
+    pattern: str,
+    case_sensitive: bool,
+    source_ids: Optional[List[int]],
+    limit: int,
+) -> Dict[str, Any]:
     """Scan the corpus with user-supplied patterns under published bounds.
 
     Raises :class:`RegexContractError` for a pattern the contract refuses (bad
@@ -150,7 +169,7 @@ async def search_regex(db: aiosqlite.Connection, pattern: str, case_sensitive: b
     therefore decided by rowid order, not display order.
     """
     # Handle multi-line patterns
-    patterns = [p.strip() for p in pattern.split('\n') if p.strip()]
+    patterns = [p.strip() for p in pattern.split("\n") if p.strip()]
     if not patterns:
         return {"results": [], "search_metadata": None}
 

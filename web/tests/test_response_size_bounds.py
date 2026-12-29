@@ -17,7 +17,9 @@ pin the coalescing (one build per shard however many requests arrive), the
 memo (a second request never rebuilds) and the budget (a build that runs out
 of time answers 503 + Retry-After, never an empty 200).
 """
+
 import asyncio
+
 import aiosqlite
 import httpx
 import pytest
@@ -26,12 +28,12 @@ from fastapi.testclient import TestClient
 from app.db import create_schema
 from app.main import app
 from app.routers import seo_dict
-from app.services import dict_service
 from app.routers.search_page import (
     _FRAGMENT_BUDGET_BYTES,
     _TEASER_CHARS,
     SEARCH_PAGE_SIZE,
 )
+from app.services import dict_service
 from app.settings import settings
 
 #: The acceptance figure: a page under 500 KB. A fragment over this means
@@ -39,7 +41,7 @@ from app.settings import settings
 PAGE_LIMIT_BYTES = 500_000
 #: `MAX(LENGTH(line_html))` on the production corpus, 29-12-2026.
 GIANT_LINE_BYTES = 615_106
-HITS = 2 * SEARCH_PAGE_SIZE + 15      # two full pages and a partial third
+HITS = 2 * SEARCH_PAGE_SIZE + 15  # two full pages and a partial third
 
 _block = 'class="citation_block"'
 
@@ -92,6 +94,7 @@ client = TestClient(app)
 
 # ── search page: rows ────────────────────────────────────────────────────────
 
+
 def test_page_lists_one_window_and_names_the_rest(bounds_db):
     r = client.get("/s/svasti")
     assert r.status_code == 200
@@ -100,9 +103,9 @@ def test_page_lists_one_window_and_names_the_rest(bounds_db):
     # The total is still the real one — one FTS5 COUNT, not the window's length.
     assert f"Найдено <strong>{HITS}</strong>" in body
     assert f"показаны 1–{SEARCH_PAGE_SIZE}" in body
-    assert f"Страница 1 из 3" in body
+    assert "Страница 1 из 3" in body
     assert 'rel="next" href="/s/svasti?page=2"' in body
-    assert "rel=\"prev\"" not in body
+    assert 'rel="prev"' not in body
     # A result page is noindex and every page is the first page's URL.
     assert 'name="robots" content="noindex,follow"' in body
     assert 'rel="canonical" href="/s/svasti"' in body
@@ -112,7 +115,11 @@ def test_pages_continue_without_overlap_or_gap(bounds_db):
     def ids(url):
         r = client.get(url)
         assert r.status_code == 200
-        return [m for m in (f"res_1_{n}" for n in range(1, HITS + 1)) if f'id="{m}"' in r.text]
+        return [
+            m
+            for m in (f"res_1_{n}" for n in range(1, HITS + 1))
+            if f'id="{m}"' in r.text
+        ]
 
     first = ids("/s/svasti")
     second = ids("/s/svasti?page=2")
@@ -123,7 +130,7 @@ def test_pages_continue_without_overlap_or_gap(bounds_db):
     assert first + second + third == [f"res_1_{n}" for n in range(1, HITS + 1)]
     # The last page knows it is the last.
     last = client.get("/s/svasti?page=3").text
-    assert "rel=\"next\"" not in last
+    assert 'rel="next"' not in last
     assert 'rel="prev" href="/s/svasti?page=2"' in last
 
 
@@ -139,6 +146,7 @@ def test_past_the_last_page_hands_over_to_the_last_page(bounds_db):
 
 
 # ── search page: bytes ───────────────────────────────────────────────────────
+
 
 def test_one_hit_of_the_largest_recorded_size_stays_under_500kb(bounds_db):
     r = client.get("/s/mahagram")
@@ -156,10 +164,10 @@ def test_one_hit_of_the_largest_recorded_size_stays_under_500kb(bounds_db):
 def test_fragment_budget_plus_real_chrome_is_under_the_page_limit(bounds_db):
     """The budget is only a bound if the rest of the page is accounted for.
     The chrome is measured here on a one-tiny-hit page, not assumed."""
-    r = client.get("/s/svasti")           # full page
-    tiny = client.get("/s/ekam")          # exactly one small hit
+    r = client.get("/s/svasti")  # full page
+    tiny = client.get("/s/ekam")  # exactly one small hit
     assert _count(tiny.text) == 1
-    chrome = len(tiny.content)            # page + one ~1 KB result
+    chrome = len(tiny.content)  # page + one ~1 KB result
     assert chrome + _FRAGMENT_BUDGET_BYTES < PAGE_LIMIT_BYTES, (
         f"chrome {chrome} B + fragment budget {_FRAGMENT_BUDGET_BYTES} B "
         f"would exceed the {PAGE_LIMIT_BYTES} B acceptance figure"
@@ -183,7 +191,8 @@ def test_many_big_hits_are_all_listed_within_the_budget(tmp_path, monkeypatch):
         for n in range(1, SEARCH_PAGE_SIZE + 1):
             await db.execute(
                 "INSERT INTO corpus_lines (line_text, line_html, source_id, line_num) "
-                "VALUES (?, ?, 1, ?)", (big, f"<p>{big}</p>", n),
+                "VALUES (?, ?, 1, ?)",
+                (big, f"<p>{big}</p>", n),
             )
         await db.commit()
         await db.close()
@@ -194,10 +203,11 @@ def test_many_big_hits_are_all_listed_within_the_budget(tmp_path, monkeypatch):
     assert r.status_code == 200
     assert len(r.content) < PAGE_LIMIT_BYTES
     assert _count(r.text) == SEARCH_PAGE_SIZE
-    assert "rel=\"next\"" not in r.text       # all of them are here
+    assert 'rel="next"' not in r.text  # all of them are here
 
 
 # ── search page: URLs ────────────────────────────────────────────────────────
+
 
 def test_query_string_form_keeps_the_page_through_the_redirect():
     r = client.get("/search?q=svasti&page=2", follow_redirects=False)
@@ -223,8 +233,10 @@ def test_out_of_range_page_is_a_422_not_a_wild_offset(bounds_db):
 
 # ── sitemap shards ───────────────────────────────────────────────────────────
 
+
 def _entry(slug: str):
     import types
+
     return types.SimpleNamespace(iast=slug, cyr="", deva=slug, slug=slug)
 
 
@@ -246,19 +258,25 @@ def _fake_dictionary(monkeypatch, *, builds: list, delay: float = 0.0, code="fri
 async def test_cold_shard_is_built_once_however_many_requests_arrive(monkeypatch):
     builds: list = []
     _fake_dictionary(monkeypatch, builds=builds, delay=0.05)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as ac:
-        responses = await asyncio.gather(*[ac.get("/sitemap-dict/frish.xml") for _ in range(8)])
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://t"
+    ) as ac:
+        responses = await asyncio.gather(
+            *[ac.get("/sitemap-dict/frish.xml") for _ in range(8)]
+        )
     assert [r.status_code for r in responses] == [200] * 8
-    assert len({r.text for r in responses}) == 1          # one body, not eight drafts
+    assert len({r.text for r in responses}) == 1  # one body, not eight drafts
     assert "/slovari/frish/deva" in responses[0].text
-    assert builds == ["frish"]                            # the bound: ONE build
+    assert builds == ["frish"]  # the bound: ONE build
 
 
 @pytest.mark.asyncio
 async def test_warm_shard_never_rebuilds(monkeypatch):
     builds: list = []
     _fake_dictionary(monkeypatch, builds=builds)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as ac:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://t"
+    ) as ac:
         first = await ac.get("/sitemap-dict/frish.xml")
         for _ in range(5):
             assert (await ac.get("/sitemap-dict/frish.xml")).text == first.text
@@ -270,14 +288,16 @@ async def test_build_that_runs_out_of_time_answers_503_and_is_not_retried(monkey
     builds: list = []
     _fake_dictionary(monkeypatch, builds=builds, delay=1.0)
     monkeypatch.setattr(seo_dict, "_SHARD_BUILD_BUDGET_S", 0.05)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as ac:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://t"
+    ) as ac:
         first = await ac.get("/sitemap-dict/frish.xml")
         again = await ac.get("/sitemap-dict/frish.xml")
     assert first.status_code == 503 and again.status_code == 503
     assert first.headers["retry-after"] == str(int(seo_dict._SHARD_RETRY_S))
     # An empty 200 is the one answer a crawler would believe here.
     assert "<urlset" not in first.text
-    assert builds == ["frish"]                            # gated, not piled up
+    assert builds == ["frish"]  # gated, not piled up
 
 
 @pytest.mark.asyncio
@@ -290,7 +310,9 @@ async def test_failed_build_still_fails_soft_to_an_empty_urlset(monkeypatch):
 
     monkeypatch.setattr(dict_service, "resolve_dict_source_ids", ids)
     monkeypatch.setattr(dict_service, "get_dict_index", index)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as ac:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://t"
+    ) as ac:
         r = await ac.get("/sitemap-dict/frish.xml")
     assert r.status_code == 200 and "<urlset" in r.text
 

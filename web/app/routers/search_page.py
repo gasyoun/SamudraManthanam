@@ -27,6 +27,7 @@ Canonical URL discipline
 Plain one-source (or all-sources) searches canonicalise to the Unicode path.
 Regex / extra flags / multi-source stay on a query-string URL.
 """
+
 import html as _html
 import logging
 import re
@@ -54,6 +55,7 @@ from app.settings import settings
 router = APIRouter(tags=["search-page"])
 templates = Jinja2Templates(directory="templates")
 from app import corpus_info
+
 templates.env.globals["corpus_info"] = corpus_info
 logger = logging.getLogger(__name__)
 
@@ -79,7 +81,8 @@ _MAX_PAGE = 10_000
 
 
 async def _resolve_source_filter(
-    db, raw: Optional[str],
+    db,
+    raw: Optional[str],
 ) -> tuple[Optional[list[int]], Optional[list[str]]]:
     """Resolve a `src=` filter of comma-separated tokens to source ids.
 
@@ -118,8 +121,13 @@ async def _resolve_source_filter(
 
 
 def _canonical_search_url(
-    *, base: str, query: str, mode: str, case_sensitive: bool,
-    whole_word: bool, source_slugs: Optional[list[str]],
+    *,
+    base: str,
+    query: str,
+    mode: str,
+    case_sensitive: bool,
+    whole_word: bool,
+    source_slugs: Optional[list[str]],
 ) -> str:
     """Build a normalised canonical URL (pretty path when flags are defaults)."""
     return pretty_search_url(
@@ -148,8 +156,11 @@ def _should_noindex(*, query: str, mode: str, total: int) -> bool:
 
 def _page_url(request: Request, page: int) -> str:
     """Same path and flags, with `page=N` (the first page carries no `page`)."""
-    params = [(k, v) for k, v in parse_qsl(request.url.query, keep_blank_values=True)
-              if k != "page"]
+    params = [
+        (k, v)
+        for k, v in parse_qsl(request.url.query, keep_blank_values=True)
+        if k != "page"
+    ]
     if page > 1:
         params.append(("page", str(page)))
     query = urlencode(params)
@@ -173,7 +184,11 @@ def _to_teaser(row: dict) -> None:
 
 
 def _bounded_fragment(
-    q: str, results: list, *, search_metadata, elapsed_ms: float,
+    q: str,
+    results: list,
+    *,
+    search_metadata,
+    elapsed_ms: float,
 ) -> str:
     """`render_fragment` under `_FRAGMENT_BUDGET_BYTES`.
 
@@ -183,27 +198,38 @@ def _bounded_fragment(
     is the list halved.
     """
     fragment = render_fragment(
-        q, results, search_metadata=search_metadata, elapsed_ms=elapsed_ms,
+        q,
+        results,
+        search_metadata=search_metadata,
+        elapsed_ms=elapsed_ms,
     )
     if len(fragment) <= _FRAGMENT_BUDGET_BYTES:
         return fragment
     for row in sorted(results, key=_row_bytes, reverse=True):
         _to_teaser(row)
         fragment = render_fragment(
-            q, results, search_metadata=search_metadata, elapsed_ms=elapsed_ms,
+            q,
+            results,
+            search_metadata=search_metadata,
+            elapsed_ms=elapsed_ms,
         )
         if len(fragment) <= _FRAGMENT_BUDGET_BYTES:
             return fragment
     rows = results
     while len(fragment) > _FRAGMENT_BUDGET_BYTES and len(rows) > 1:
-        rows = rows[:(len(rows) + 1) // 2]
+        rows = rows[: (len(rows) + 1) // 2]
         fragment = render_fragment(
-            q, rows, search_metadata=search_metadata, elapsed_ms=elapsed_ms,
+            q,
+            rows,
+            search_metadata=search_metadata,
+            elapsed_ms=elapsed_ms,
         )
     return fragment
 
 
-async def _count_matches(db, q: str, *, cs: bool, ww: bool, source_ids) -> Optional[int]:
+async def _count_matches(
+    db, q: str, *, cs: bool, ww: bool, source_ids
+) -> Optional[int]:
     """Exact hit count for a plain, unfiltered query, else `None`.
 
     Only the shape that pages in SQLite is counted: it is one indexed FTS5
@@ -293,12 +319,19 @@ async def _render_search_page(
                 status_code=301,
             )
         search_data = await dispatch_search(
-            db, q, mode, cs, ww, source_ids,
-            limit=SEARCH_PAGE_SIZE + 1, offset=offset,
+            db,
+            q,
+            mode,
+            cs,
+            ww,
+            source_ids,
+            limit=SEARCH_PAGE_SIZE + 1,
+            offset=offset,
         )
         total = (
             await _count_matches(db, q, cs=cs, ww=ww, source_ids=source_ids)
-            if mode == SearchMode.plain else None
+            if mode == SearchMode.plain
+            else None
         )
     finally:
         await db.close()
@@ -325,13 +358,20 @@ async def _render_search_page(
         last = max(1, -(-total // SEARCH_PAGE_SIZE)) if total_exact else 1
         return RedirectResponse(url=_page_url(request, last), status_code=302)
     fragment = _bounded_fragment(
-        q, results, search_metadata=search_metadata, elapsed_ms=elapsed_ms,
+        q,
+        results,
+        search_metadata=search_metadata,
+        elapsed_ms=elapsed_ms,
     )
     pages = max(1, -(-total // SEARCH_PAGE_SIZE)) if total_exact else None
 
     canonical_url = _canonical_search_url(
-        base=base, query=q, mode=mode.value,
-        case_sensitive=cs, whole_word=ww, source_slugs=source_slugs,
+        base=base,
+        query=q,
+        mode=mode.value,
+        case_sensitive=cs,
+        whole_word=ww,
+        source_slugs=source_slugs,
     )
     noindex = _should_noindex(query=q, mode=mode.value, total=total)
 
@@ -343,7 +383,9 @@ async def _render_search_page(
     elif total:
         og_description = f"Результаты поиска по запросу «{q.strip()}» в санскрито-русском параллельном корпусе. {settings.SITE_DESCRIPTION}"
     else:
-        og_description = f"По запросу «{q.strip()}» ничего не найдено. {settings.SITE_DESCRIPTION}"
+        og_description = (
+            f"По запросу «{q.strip()}» ничего не найдено. {settings.SITE_DESCRIPTION}"
+        )
 
     return templates.TemplateResponse(
         request=request,
@@ -385,7 +427,9 @@ async def search_page(
     mode: SearchMode = Query(SearchMode.plain),
     cs: bool = Query(False, description="Case sensitive"),
     ww: bool = Query(False, description="Whole word"),
-    src: Optional[str] = Query(None, description="Comma-separated source slugs (legacy: numeric IDs)"),
+    src: Optional[str] = Query(
+        None, description="Comma-separated source slugs (legacy: numeric IDs)"
+    ),
     page: int = Query(1, ge=1, le=_MAX_PAGE, description="Result page (30 per page)"),
 ):
     return await _render_search_page(
@@ -402,7 +446,9 @@ async def search_page(
 
 @router.get("/s/{src}/{query:path}", response_class=HTMLResponse)
 async def search_page_s_src_path(
-    request: Request, src: str, query: str,
+    request: Request,
+    src: str,
+    query: str,
     page: int = Query(1, ge=1, le=_MAX_PAGE),
 ):
     if len(query) > 1000:
@@ -421,7 +467,8 @@ async def search_page_s_src_path(
 
 @router.get("/s/{query:path}", response_class=HTMLResponse)
 async def search_page_s_path(
-    request: Request, query: str,
+    request: Request,
+    query: str,
     page: int = Query(1, ge=1, le=_MAX_PAGE),
 ):
     if len(query) > 1000:

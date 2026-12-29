@@ -194,7 +194,9 @@ async def sitemap_dict_shard(code: str):
             logger.warning(
                 "sitemap-dict/%s.xml: cold build exceeded %.0fs; answering 503, "
                 "not retried for %.0fs",
-                code, _SHARD_BUILD_BUDGET_S, _SHARD_RETRY_S,
+                code,
+                _SHARD_BUILD_BUDGET_S,
+                _SHARD_RETRY_S,
             )
             return _retry_later()
         except Exception:
