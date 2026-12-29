@@ -287,3 +287,58 @@ def test_shard_degrades_to_alphabet_pages_over_the_url_cap(
     body = client.get("/sitemap-dict/frish.xml").text
     assert _locs(body) == ["/slovari/frish", "/slovari/frish/a/d"]
     assert "exceed" in caplog.text
+
+
+# ── H9426: a shard loc must equal the canonical of the page it points to ────
+
+def _canonical(body: str) -> str:
+    m = re.search(r'<link rel="canonical" href="([^"]+)"', body)
+    assert m, "no canonical rendered"
+    return unescape(m.group(1))
+
+
+def test_shard_loc_equals_page_canonical_for_a_slug_with_a_space(
+    deploy_date, monkeypatch
+):
+    """The shard quotes the slug (space → %20); the page canonical is built
+    from the decoded path, so before H9426 it carried the raw space."""
+    deploy_date("")
+    entry = dict_service.DictEntry("x", 1, iast="/A abl./")
+
+    async def fake_ids(db):
+        return {"frish": 1}
+
+    async def fake_index(db, db_path, version, sid, code):
+        return [entry]
+
+    monkeypatch.setattr(dict_service, "resolve_dict_source_ids", fake_ids)
+    monkeypatch.setattr(dict_service, "get_dict_index", fake_index)
+    # The entry-page route calls the name it imported itself.
+    from app.routers import dict as dict_router
+    monkeypatch.setattr(dict_router, "get_dict_index", fake_index)
+    monkeypatch.setattr(dict_router, "resolve_dict_source_ids", fake_ids, raising=False)
+    locs = _locs(client.get("/sitemap-dict/frish.xml").text)
+    entry_loc = [
+        l for l in locs if "/a/" not in l and not l.endswith("/frish")
+    ]
+    # iast_to_slp1 lower-cases the stem: the slug is `a abl.`
+    assert entry_loc == ["/slovari/frish/a%20abl."]
+    # Ask for the loc exactly as the sitemap spells it.
+    page = client.get(entry_loc[0])
+    assert page.status_code == 200
+    assert " " not in _canonical(page.text), _canonical(page.text)
+    assert _canonical(page.text).endswith(entry_loc[0])
+    assert f'<meta property="og:url" content="{_canonical(page.text)}"' in page.text
+
+
+def test_letter_page_and_landing_canonical_equal_the_shard_loc(deploy_date):
+    deploy_date("")
+    for code in DICTS:
+        for loc in _locs(client.get(f"/sitemap-dict/{code}.xml").text):
+            if "/a/" not in loc:
+                continue
+            page = client.get(loc)
+            assert page.status_code == 200, loc
+            canon = _canonical(page.text)
+            assert " " not in canon
+            assert canon.endswith(loc), (loc, canon)

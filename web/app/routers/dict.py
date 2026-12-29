@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import math
+from urllib.parse import quote
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -29,9 +30,9 @@ from app.services.dict_service import (
     alphabet_index,
     alphabet_sort_key,
     bucket_of,
+    entry_matches,
     get_dict_index,
     normalize_query,
-    entry_matches,
     prefix_matches,
 )
 from app.settings import settings
@@ -47,10 +48,15 @@ PAGE_SIZE = 120
 def _ctx(request: Request, **kw):
     from app.site_context import template_context
     base = settings.PUBLIC_BASE_URL.rstrip("/") if settings.PUBLIC_BASE_URL else ""
-    kw.setdefault("canonical_url", base + request.url.path)
+    # `request.url.path` is decoded; the sitemap quotes the same path
+    # (`quote(slug, safe="")`, a space is `%20`). A sitemap loc must equal
+    # the page canonical, so the canonical and og:url are quoted the same
+    # way (H9426; `web/scripts/sitemap_canonical_check.py` measures it).
+    path = quote(request.url.path, safe="/")
+    kw.setdefault("canonical_url", base + path)
     kw.setdefault("og_title", "Словари санскрита — Пахтанье океана")
     kw.setdefault("og_description", settings.SITE_DESCRIPTION)
-    kw.setdefault("og_url", base + request.url.path)
+    kw.setdefault("og_url", base + path)
     kw.setdefault("noindex", False)
     return template_context(ss_medium="dict", request=request, **kw)
 
@@ -124,7 +130,8 @@ async def dict_lookup(request: Request, q: str = ""):
         if len(exact) == 1 and not partial:
             h = exact[0]
             return RedirectResponse(
-                url=f"/slovari/{h['work']}/{h['entry'].slug}", status_code=303)
+                url=f"/slovari/{h['work']}/{quote(h['entry'].slug, safe='')}",
+                status_code=303)
     finally:
         await db.close()
     return templates.TemplateResponse(
