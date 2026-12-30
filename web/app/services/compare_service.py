@@ -254,10 +254,11 @@ def _expand_link_id(link_id: str):
 # timed out is not retried for `_VERSE_RETRY_S`.
 # ──────────────────────────────────────────────────────────────────────────────
 
-_VERSE_SCAN_BUDGET_S = 15.0   # a caller never waits longer than this
-_VERSE_CACHE_TTL_S = 600.0    # a successful pass is reused this long
-_VERSE_RETRY_S = 60.0         # a failed / timed-out pass is retried no sooner
-_VERSE_SCAN_BATCH = 5000     # rows per trip across aiosqlite's thread hop
+_VERSE_SCAN_BUDGET_S = 15.0  # a caller never waits longer than this
+_VERSE_CACHE_TTL_S = 600.0  # a successful pass is reused this long
+_VERSE_RETRY_S = 60.0  # a failed / timed-out pass is retried no sooner
+_VERSE_SCAN_BATCH = 5000  # rows per trip across aiosqlite's thread hop
+
 
 # Exactly ONE linear scan of the FTS5 table, no correlation, no join per row.
 # `tests/test_compare_scan.py` pins this in the query plan.

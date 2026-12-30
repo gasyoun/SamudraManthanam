@@ -15,6 +15,7 @@ Pinned here:
 - a pass that exceeds its budget makes the sitemap answer `503` + `Retry-After`
   (never an empty `<urlset>` behind a 200) and is not retried for a while.
 """
+
 import asyncio
 import xml.etree.ElementTree as ET
 
@@ -37,18 +38,20 @@ LINE_INSERT = (
 )
 # (id, filename, link_ids) — filenames are the ones compare_config names.
 SOURCES = (
-    (810, "bhagavadgita-1788.html",
-     ["1.1", "2.5", "chapter_1", "", "18.5", "19.1", "1.0"]),
-    (811, "bhagavadgita-erman.html",
-     ["1.3-6", "1.7-3"]),
-    (812, "06_mahabharata-bhishmaparva.html",       # Gītā bridge, chapter_offset 22
-     ["23.1", "24.5", "22.9", "41.1"]),
-    (813, "yoga-sutry_zagumennov.html",
-     ["1.1", "2.2-4", "5.1"]),
-    (814, "shatakatrayam-serebryakov.html",
-     ["3.100", "1.1"]),
-    (815, "dic-815.html",                           # not a compare source
-     ["1.1", "23.1", "2.5"] * 14),
+    (
+        810,
+        "bhagavadgita-1788.html",
+        ["1.1", "2.5", "chapter_1", "", "18.5", "19.1", "1.0"],
+    ),
+    (811, "bhagavadgita-erman.html", ["1.3-6", "1.7-3"]),
+    (
+        812,
+        "06_mahabharata-bhishmaparva.html",  # Gītā bridge, chapter_offset 22
+        ["23.1", "24.5", "22.9", "41.1"],
+    ),
+    (813, "yoga-sutry_zagumennov.html", ["1.1", "2.2-4", "5.1"]),
+    (814, "shatakatrayam-serebryakov.html", ["3.100", "1.1"]),
+    (815, "dic-815.html", ["1.1", "23.1", "2.5"] * 14),  # not a compare source
 )
 # An orphan line (no `sources` row) and the dictionary above both carry
 # verse-shaped link_ids that must not leak into any work.
@@ -74,16 +77,23 @@ async def mixed_corpus():
             )
             await db.executemany(
                 LINE_INSERT,
-                [(f"t{i}", f"<p>t{i}</p>", sid, i, link_id) for i, link_id in enumerate(link_ids)],
+                [
+                    (f"t{i}", f"<p>t{i}</p>", sid, i, link_id)
+                    for i, link_id in enumerate(link_ids)
+                ],
             )
-        await db.execute(LINE_INSERT, ("orphan", "<p>orphan</p>", ORPHAN[0], 1, ORPHAN[1]))
+        await db.execute(
+            LINE_INSERT, ("orphan", "<p>orphan</p>", ORPHAN[0], 1, ORPHAN[1])
+        )
         await db.commit()
     finally:
         await db.close()
     yield
     db = await aiosqlite.connect(settings.DB_PATH)
     try:
-        await db.execute("DELETE FROM corpus_lines WHERE source_id BETWEEN 810 AND 815 OR source_id = 999")
+        await db.execute(
+            "DELETE FROM corpus_lines WHERE source_id BETWEEN 810 AND 815 OR source_id = 999"
+        )
         await db.execute("DELETE FROM sources WHERE id BETWEEN 810 AND 815")
         await db.execute("DELETE FROM corpus_meta WHERE key = 'generated_at'")
         await db.commit()
@@ -138,6 +148,7 @@ _REAL_SCAN = cs._scan_all_verses
 
 def _patch_counting_scan(monkeypatch, scans):
     """Count entries into the single pass; the pass itself is the real one."""
+
     async def counting(db):
         scans.append(1)
         return await _REAL_SCAN(db)
@@ -152,13 +163,17 @@ async def test_verse_scan_is_one_uncorrelated_scan():
     correlation — where the per-work query was one pass each."""
     db = await _open()
     try:
-        rows = await (await db.execute("EXPLAIN QUERY PLAN " + cs._VERSE_SCAN_SQL)).fetchall()
+        rows = await (
+            await db.execute("EXPLAIN QUERY PLAN " + cs._VERSE_SCAN_SQL)
+        ).fetchall()
     finally:
         await db.close()
     plan = "\n".join(str(row[3]) for row in rows)
     # `VIRTUAL TABLE INDEX 0:` is an FTS5 full pass (0 = no MATCH constraint).
     assert plan.count("VIRTUAL TABLE INDEX") == 1, plan
-    assert "VIRTUAL TABLE INDEX 0:" in plan  # a predicate on link_id can only ever be a pass
+    assert (
+        "VIRTUAL TABLE INDEX 0:" in plan
+    )  # a predicate on link_id can only ever be a pass
     assert "CORRELATED" not in plan, plan
     assert "TEMP B-TREE" not in plan, plan  # nothing is sorted or de-duplicated in SQL
     # The restriction to the configured sources is read once (an un-correlated
@@ -174,7 +189,7 @@ async def test_the_pass_is_restricted_to_the_configured_sources():
     for filename in {s["filename"] for w in WORKS.values() for s in w["sources"]} | {
         b["filename"] for w in WORKS.values() for b in w.get("bridges", [])
     }:
-        assert f"s.filename IN (" in cs._VERSE_SCAN_SQL
+        assert "s.filename IN (" in cs._VERSE_SCAN_SQL
         assert f"'{filename}'" in cs._VERSE_SCAN_SQL, filename
     assert "source_id IN (SELECT s.id FROM sources s" in cs._VERSE_SCAN_SQL
 
@@ -196,7 +211,9 @@ async def test_single_pass_matches_the_per_work_queries_it_replaced(mixed_corpus
 
 
 @pytest.mark.asyncio
-async def test_every_work_the_index_pages_and_the_sitemap_share_one_pass(mixed_corpus, monkeypatch):
+async def test_every_work_the_index_pages_and_the_sitemap_share_one_pass(
+    mixed_corpus, monkeypatch
+):
     """Three works, the sitemap and a hub page cost ONE pass between them. A
     re-ingest rewrites `corpus_meta.generated_at` -> the memo is stale."""
     scans = []
@@ -209,7 +226,9 @@ async def test_every_work_the_index_pages_and_the_sitemap_share_one_pass(mixed_c
         await db.close()
     r = client.get("/sitemap-compare.xml")
     assert r.status_code == 200
-    assert client.get("/compare/yogasutra").status_code == 200  # TestClient: fresh loop, same memo
+    assert (
+        client.get("/compare/yogasutra").status_code == 200
+    )  # TestClient: fresh loop, same memo
     assert len(scans) == 1, "every consumer must be served from the one pass"
 
     db = await _open()
@@ -223,7 +242,10 @@ async def test_every_work_the_index_pages_and_the_sitemap_share_one_pass(mixed_c
     assert client.get("/sitemap-compare.xml").status_code == 200
     assert len(scans) == 2, "a changed generated_at must trigger a new pass"
 
-    locs = [u.findtext(_SITEMAP_NS + "loc") for u in ET.fromstring(r.text).findall(_SITEMAP_NS + "url")]
+    locs = [
+        u.findtext(_SITEMAP_NS + "loc")
+        for u in ET.fromstring(r.text).findall(_SITEMAP_NS + "url")
+    ]
     assert locs == [
         f"/compare/{slug}/{ch}.{v}" for slug in WORKS for ch, v in EXPECTED[slug]
     ], "leaves in WORKS order, verses ascending — the body is stable request to request"
@@ -241,7 +263,9 @@ async def test_unknown_work_does_not_touch_the_corpus(monkeypatch):
     assert scans == []
 
 
-def test_sitemap_answers_503_not_an_empty_200_when_the_pass_exceeds_its_budget(mixed_corpus, monkeypatch):
+def test_sitemap_answers_503_not_an_empty_200_when_the_pass_exceeds_its_budget(
+    mixed_corpus, monkeypatch
+):
     """Slow pass: the route answers within its budget with `503` + `Retry-After`
     — an empty `<urlset>` behind a 200 would tell a crawler the verse URLs are
     gone. The failed pass is not retried until its window passes; then the
@@ -263,7 +287,9 @@ def test_sitemap_answers_503_not_an_empty_200_when_the_pass_exceeds_its_budget(m
     assert client.get("/sitemap-compare.xml").status_code == 503
     assert len(scans) == 1, "a failed pass must not be retried at once"
     monkeypatch.setattr(cs, "_VERSE_SCAN_BUDGET_S", 15.0)
-    assert client.get("/sitemap-compare.xml").status_code == 503, "still inside the retry window"
+    assert (
+        client.get("/sitemap-compare.xml").status_code == 503
+    ), "still inside the retry window"
     assert len(scans) == 1
 
     cs._reset_verse_cache()
@@ -271,11 +297,16 @@ def test_sitemap_answers_503_not_an_empty_200_when_the_pass_exceeds_its_budget(m
     r = client.get("/sitemap-compare.xml")
     assert r.status_code == 200
     assert len(scans) == 2
-    locs = [u.findtext(_SITEMAP_NS + "loc") for u in ET.fromstring(r.text).findall(_SITEMAP_NS + "url")]
+    locs = [
+        u.findtext(_SITEMAP_NS + "loc")
+        for u in ET.fromstring(r.text).findall(_SITEMAP_NS + "url")
+    ]
     assert "/compare/bhagavadgita/1.1" in locs and "/compare/yogasutra/1.1" in locs
 
 
-def test_a_real_pass_cancelled_at_its_budget_still_closes_and_answers_503(mixed_corpus, monkeypatch):
+def test_a_real_pass_cancelled_at_its_budget_still_closes_and_answers_503(
+    mixed_corpus, monkeypatch
+):
     """Budget 0 against the REAL pass: the scan is cancelled while aiosqlite's
     thread is mid-read, the route still closes its connection and answers."""
     monkeypatch.setattr(cs, "_VERSE_SCAN_BUDGET_S", 0.0)
@@ -292,9 +323,12 @@ def test_a_real_pass_cancelled_at_its_budget_still_closes_and_answers_503(mixed_
 
 
 @pytest.mark.asyncio
-async def test_enumerate_verses_surfaces_a_failed_pass_to_the_caller(mixed_corpus, monkeypatch):
+async def test_enumerate_verses_surfaces_a_failed_pass_to_the_caller(
+    mixed_corpus, monkeypatch
+):
     """The per-work index page gets the failure as an exception — as a
     database error surfaced before — instead of a silently empty work."""
+
     async def stalled(db):
         await asyncio.sleep(30)
 
