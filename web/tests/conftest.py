@@ -81,14 +81,19 @@ def _fresh_seo_parallel_memo():
     process (`app.routers.seo`). Tests edit the corpus directly, so every test
     starts and ends with an empty memo. The dictionary shard memo, its
     per-shard locks and retry gate go with it (H9428): a lock is bound to the
-    loop it first contends on, and TestClient uses a fresh loop per request."""
+    loop it first contends on, and TestClient uses a fresh loop per request.
+    The compare verse memo (`app.services.compare_service`, H9424) too: the
+    `/compare/` index pages and `/sitemap-compare.xml` share one pass."""
     from app.routers import seo, seo_dict
+    from app.services import compare_service
 
     seo._reset_parallel_cache()
     seo_dict._reset_dict_shard_cache()
+    compare_service._reset_verse_cache()
     yield
     seo._reset_parallel_cache()
     seo_dict._reset_dict_shard_cache()
+    compare_service._reset_verse_cache()
 
 
 #: Prices for the fake models the test-suite talks to. Real numbers are a

@@ -9,7 +9,8 @@ out by H1927 / Lane D2, into modules named for the one job each does:
 * `app.static_assets`  — static directory resolution and the `/static` mount
 * `app.routers.home`   — the site root page
 * `app.routers.pwa`    — root-scoped `/sw.js`
-* `app.routers.seo`    — `robots.txt` and the sitemap index + children
+* `app.routers.seo`    — `robots.txt`, the sitemap index, core + sources children
+* `app.routers.seo_compare` — the `/sitemap-compare.xml` leaves (H9424)
 * `app.site_context`   — shared template context and the cross-link builder
 * `app.corpus_compat`  — the one grandfathered in-place corpus.db shim
 
@@ -53,6 +54,7 @@ from app.routers import (
     search,
     search_page,
     seo,
+    seo_compare,
     seo_dict,
     sources,
     word_of_day,
@@ -113,6 +115,7 @@ app.include_router(chronology.router)
 app.include_router(home.router)
 app.include_router(pwa.router)
 app.include_router(seo.router)
+app.include_router(seo_compare.router)
 app.include_router(seo_dict.router)
 app.include_router(word_of_day.router)
 
