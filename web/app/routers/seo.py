@@ -1,11 +1,12 @@
-"""robots.txt and the sitemap index + three child sitemaps.
+"""robots.txt, the sitemap index and its core + sources children.
 
 Extracted from `app.main` by H1927 / Lane D2. Route paths, XML shape, priority
 values and the hreflang alternate rules are unchanged — `app.main` still
 re-exports the private helpers that the sitemap tests import directly.
 
 The per-dictionary shards (`/sitemap-dict/{code}.xml`) live in
-`app.routers.seo_dict` and import this module's helpers.
+`app.routers.seo_dict`, the comparison leaves (`/sitemap-compare.xml`) in
+`app.routers.seo_compare`; both import this module's helpers.
 """
 
 import asyncio
@@ -428,36 +429,3 @@ async def sitemap_sources():
             )
 
     return _xml_response(_render_urlset(urls, include_xhtml=bool(parallel_slugs)))
-
-
-@router.get("/sitemap-compare.xml")
-async def sitemap_compare():
-    """Leaf comparison URLs (~1,238 on the live corpus). Each verse where a
-    `/compare/{work}/{ch}.{v}` page would surface at least one hit."""
-    from app.compare_config import WORKS
-    from app.services.compare_service import enumerate_verses
-
-    base = _sitemap_base()
-    work_verses: dict[str, list[tuple[int, int]]] = {}
-    lastmod = ""
-    try:
-        db = await get_db(settings.DB_PATH)
-        try:
-            for work_slug in WORKS:
-                try:
-                    work_verses[work_slug] = await enumerate_verses(db, work_slug)
-                except Exception:
-                    work_verses[work_slug] = []
-            lastmod = await _get_corpus_lastmod(db)
-        finally:
-            await db.close()
-    except Exception:
-        pass
-
-    lm = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
-    urls = [
-        f"  <url><loc>{base}/compare/{work_slug}/{ch}.{v}</loc>{lm}<priority>0.7</priority></url>"
-        for work_slug, verses in work_verses.items()
-        for ch, v in verses
-    ]
-    return _xml_response(_render_urlset(urls))
