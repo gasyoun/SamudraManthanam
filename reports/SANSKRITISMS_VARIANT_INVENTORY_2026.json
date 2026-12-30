@@ -1,0 +1,1007 @@
+{
+ "_about": "H6454 half 2: variant inventory of the saṃsāra (самсар-/сансар-) lemma family across seg=\"ru\" running text of the canonical parallel JSONL corpus. Counts + lemma identifiers only; no running text (rights posture, H760/H754). Regenerate: python web/corpus_builder/sanskritisms/variant_inventory.py",
+ "lemma": "saṃsāra",
+ "corpus": {
+  "groups_with_text": 147621,
+  "family_tokens": 348,
+  "sources_counted": 32
+ },
+ "totals": {
+  "stem_самсар": 40,
+  "stem_сансар": 308,
+  "macron_а̄": 0,
+  "hyphenated": 0,
+  "prereform_ъ": 0,
+  "capitalized_all": 3,
+  "derived": 26
+ },
+ "register_x_variant": [
+  {
+   "register": "академическая",
+   "variant": "самсар",
+   "count": 8
+  },
+  {
+   "register": "академическая",
+   "variant": "сансар",
+   "count": 109
+  },
+  {
+   "register": "конфессиональная",
+   "variant": "самсар",
+   "count": 23
+  },
+  {
+   "register": "конфессиональная",
+   "variant": "сансар",
+   "count": 1
+  },
+  {
+   "register": "неопределённая",
+   "variant": "сансар",
+   "count": 165
+  },
+  {
+   "register": "смешанная",
+   "variant": "самсар",
+   "count": 9
+  },
+  {
+   "register": "смешанная",
+   "variant": "сансар",
+   "count": 14
+  },
+  {
+   "register": "художественная",
+   "variant": "сансар",
+   "count": 19
+  }
+ ],
+ "school_x_variant": [
+  {
+   "school": "академические предисловия/статьи томов",
+   "variant": "сансар",
+   "count": 10
+  },
+  {
+   "school": "академический перевод",
+   "variant": "сансар",
+   "count": 6
+  },
+  {
+   "school": "академический перевод (Ашхабад, школа Смирнова)",
+   "variant": "самсар",
+   "count": 8
+  },
+  {
+   "school": "академический перевод (Наука, 1985)",
+   "variant": "сансар",
+   "count": 6
+  },
+  {
+   "school": "академический перевод (Наука, ППВ LXXX)",
+   "variant": "сансар",
+   "count": 4
+  },
+  {
+   "school": "академический перевод (Наука/ГРВЛ)",
+   "variant": "сансар",
+   "count": 22
+  },
+  {
+   "school": "йогическая практическая традиция",
+   "variant": "самсар",
+   "count": 14
+  },
+  {
+   "school": "композит: разные школы в одном тексте — НЕ приписывать одной школе",
+   "variant": "самсар",
+   "count": 9
+  },
+  {
+   "school": "композит: разные школы в одном тексте — НЕ приписывать одной школе",
+   "variant": "сансар",
+   "count": 14
+  },
+  {
+   "school": "конфессионально-йогический комментарий-перевод",
+   "variant": "сансар",
+   "count": 1
+  },
+  {
+   "school": "конфессиональный перевод (бенгальский вайшнавизм, прямой с санскрита)",
+   "variant": "самсар",
+   "count": 8
+  },
+  {
+   "school": "конфессиональный перевод, через английский (гаудия-вайшнавизм)",
+   "variant": "самсар",
+   "count": 1
+  },
+  {
+   "school": "литературный перевод с грамматическим аппаратом",
+   "variant": "сансар",
+   "count": 6
+  },
+  {
+   "school": "неатрибутированный перевод",
+   "variant": "сансар",
+   "count": 165
+  },
+  {
+   "school": "независимая научно-издательская школа (Клуб Касталия, 2018)",
+   "variant": "сансар",
+   "count": 49
+  },
+  {
+   "school": "неопубликованные академические предисловия",
+   "variant": "сансар",
+   "count": 1
+  },
+  {
+   "school": "неопубликованный академический перевод",
+   "variant": "сансар",
+   "count": 11
+  },
+  {
+   "school": "поэтический перевод начала XX в. (расширенное издание)",
+   "variant": "сансар",
+   "count": 13
+  }
+ ],
+ "capitalized": {
+  "buddhacharita:capitalized_mid": 1,
+  "nyaya-bhashya:sentence_initial": 1,
+  "shatakatrayam:sentence_initial": 1
+ },
+ "attribution_tuples": [
+  [
+   "Я. В. Васильков, С. Л. Невелева",
+   "академический перевод (Наука, ППВ LXXX)",
+   "академическая",
+   "1987",
+   "bib"
+  ],
+  [
+   "академическая серия Махабхараты",
+   "академический перевод (Наука/ГРВЛ)",
+   "академическая",
+   "",
+   "series"
+  ],
+  [
+   "Д. В. Бурба",
+   "литературный перевод с грамматическим аппаратом",
+   "художественная",
+   "2009",
+   "bib"
+  ],
+  [
+   "А. Ч. Бхактиведанта Свами Прабхупада (рус. команда О. Киселевой)",
+   "конфессиональный перевод, через английский (гаудия-вайшнавизм)",
+   "конфессиональная",
+   "1984",
+   "bib"
+  ],
+  [
+   "Р. Т. Блиндерман",
+   "конфессиональный перевод (бенгальский вайшнавизм, прямой с санскрита)",
+   "конфессиональная",
+   "2016",
+   "bib"
+  ],
+  [
+   "В. С. Семенцов",
+   "академический перевод (Наука, 1985)",
+   "академическая",
+   "1985",
+   "bib"
+  ],
+  [
+   "Шайлендра Шарма",
+   "конфессионально-йогический комментарий-перевод",
+   "конфессиональная",
+   "2015",
+   "bib"
+  ],
+  [
+   "Б. Л. Смирнов",
+   "академический перевод (Ашхабад, школа Смирнова)",
+   "академическая",
+   "1956",
+   "bib"
+  ],
+  [
+   "антология «Сборник переводов 1788–2016»",
+   "композит: разные школы в одном тексте — НЕ приписывать одной школе",
+   "смешанная",
+   "1788–2016",
+   "ingest"
+  ],
+  [
+   "А. Игнатьев",
+   "неопубликованный академический перевод",
+   "академическая",
+   "",
+   "meta"
+  ],
+  [
+   "К. Д. Бальмонт",
+   "поэтический перевод начала XX в. (расширенное издание)",
+   "художественная",
+   "1914",
+   "ingest"
+  ],
+  [
+   "А. Игнатьев",
+   "независимая научно-издательская школа (Клуб Касталия, 2018)",
+   "академическая",
+   "2018",
+   "meta"
+  ],
+  [
+   "",
+   "неатрибутированный перевод",
+   "неопределённая",
+   "",
+   "unattributed"
+  ],
+  [
+   "А. Игнатьев",
+   "неопубликованные академические предисловия",
+   "академическая",
+   "",
+   "meta"
+  ],
+  [
+   "Баранников, Кальянов, Эрман, Васильков, Невелева, Серебряный",
+   "академические предисловия/статьи томов",
+   "академическая",
+   "1950–2017",
+   "meta"
+  ],
+  [
+   "И. Д. Серебряков",
+   "академический перевод",
+   "академическая",
+   "",
+   "unverified"
+  ],
+  [
+   "А. Загуменнов",
+   "йогическая практическая традиция",
+   "конфессиональная",
+   "",
+   "unverified"
+  ]
+ ],
+ "attribution_map": {
+  "03_mahabharata-aranyakaparva": 0,
+  "11_mahabharata-striparva": 1,
+  "14_mahabharata-ashvamedhikaparva": 1,
+  "18_mahabharata-svargarohanikaparva": 1,
+  "bhagavadgita-burba": 2,
+  "bhagavadgita-prabhupada": 3,
+  "bhagavadgita-radha": 4,
+  "bhagavadgita-sementsov": 5,
+  "bhagavadgita-sharma": 6,
+  "bhagavadgita-smirnov": 7,
+  "bhagavadgity": 8,
+  "bhagavata-purana": 9,
+  "buddhacharita": 10,
+  "devibhagavata-purana": 11,
+  "gitagovinda": 12,
+  "gitarthasamgraha-abhinavagupta": 12,
+  "jabala-up": 12,
+  "kalika-purana": 9,
+  "kathasaritsagara-12": 12,
+  "mahabhagavata-purana": 9,
+  "mahabharata-ignatiev-xvi-xviii-preface": 13,
+  "mahabharata-stati": 14,
+  "nyaya-bhashya": 12,
+  "pratyabhijna-hridaya_kshemaraja": 12,
+  "ramanuja_gitabhashya": 12,
+  "sankhya-karika": 12,
+  "shaktisangama-tantra": 9,
+  "shatakatrayam": 12,
+  "shatakatrayam-serebryakov": 15,
+  "vedartha-samgraha_ramanuja": 12,
+  "yoga-sutry_vyasa-bhashya": 12,
+  "yoga-sutry_zagumennov": 16
+ },
+ "rows": [
+  [
+   "самсар",
+   "derived_adjective (сансарный/-ический)",
+   "самсарической",
+   1,
+   "yoga-sutry_zagumennov"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсара",
+   3,
+   "yoga-sutry_zagumennov"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсаре",
+   2,
+   "bhagavadgita-smirnov"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсаре",
+   2,
+   "bhagavadgity"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсаре",
+   3,
+   "yoga-sutry_zagumennov"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсарой",
+   1,
+   "bhagavadgita-radha"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсару",
+   1,
+   "bhagavadgita-smirnov"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсару",
+   1,
+   "bhagavadgity"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсары",
+   1,
+   "bhagavadgita-prabhupada"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсары",
+   7,
+   "bhagavadgita-radha"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсары",
+   5,
+   "bhagavadgita-smirnov"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсары",
+   6,
+   "bhagavadgity"
+  ],
+  [
+   "самсар",
+   "lemma_inflected",
+   "самсары",
+   7,
+   "yoga-sutry_zagumennov"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарические",
+   1,
+   "gitarthasamgraha-abhinavagupta"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарических",
+   1,
+   "gitarthasamgraha-abhinavagupta"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарического",
+   1,
+   "ramanuja_gitabhashya"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарическое",
+   1,
+   "ramanuja_gitabhashya"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарической",
+   1,
+   "ramanuja_gitabhashya"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарическом",
+   1,
+   "ramanuja_gitabhashya"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарного",
+   2,
+   "mahabharata-stati"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарного",
+   1,
+   "pratyabhijna-hridaya_kshemaraja"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарного",
+   1,
+   "yoga-sutry_vyasa-bhashya"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарное",
+   1,
+   "mahabharata-stati"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарной",
+   2,
+   "pratyabhijna-hridaya_kshemaraja"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарные",
+   8,
+   "pratyabhijna-hridaya_kshemaraja"
+  ],
+  [
+   "сансар",
+   "derived_adjective (сансарный/-ический)",
+   "сансарные",
+   2,
+   "vedartha-samgraha_ramanuja"
+  ],
+  [
+   "сансар",
+   "derived_noun (сансарин)",
+   "сансарин",
+   1,
+   "gitarthasamgraha-abhinavagupta"
+  ],
+  [
+   "сансар",
+   "derived_noun (сансарин)",
+   "сансаринам",
+   1,
+   "gitarthasamgraha-abhinavagupta"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   1,
+   "11_mahabharata-striparva"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   2,
+   "buddhacharita"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   1,
+   "devibhagavata-purana"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   1,
+   "gitarthasamgraha-abhinavagupta"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   9,
+   "nyaya-bhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   1,
+   "pratyabhijna-hridaya_kshemaraja"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   1,
+   "ramanuja_gitabhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   4,
+   "shatakatrayam"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   1,
+   "shatakatrayam-serebryakov"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   1,
+   "vedartha-samgraha_ramanuja"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансара",
+   1,
+   "yoga-sutry_vyasa-bhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   2,
+   "03_mahabharata-aranyakaparva"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   2,
+   "11_mahabharata-striparva"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   2,
+   "bhagavadgita-sementsov"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   2,
+   "bhagavadgity"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   1,
+   "bhagavata-purana"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   1,
+   "buddhacharita"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   19,
+   "devibhagavata-purana"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   1,
+   "gitarthasamgraha-abhinavagupta"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   1,
+   "kalika-purana"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   1,
+   "mahabharata-stati"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   5,
+   "nyaya-bhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   12,
+   "ramanuja_gitabhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   5,
+   "shatakatrayam"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   1,
+   "shatakatrayam-serebryakov"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   3,
+   "vedartha-samgraha_ramanuja"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансаре",
+   1,
+   "yoga-sutry_vyasa-bhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансарой",
+   3,
+   "devibhagavata-purana"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансарой",
+   2,
+   "gitarthasamgraha-abhinavagupta"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансарой",
+   3,
+   "pratyabhijna-hridaya_kshemaraja"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансарой",
+   3,
+   "ramanuja_gitabhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансарой",
+   1,
+   "shatakatrayam"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   2,
+   "03_mahabharata-aranyakaparva"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   1,
+   "14_mahabharata-ashvamedhikaparva"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   1,
+   "bhagavadgita-burba"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   2,
+   "bhagavadgita-sementsov"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   4,
+   "bhagavadgity"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   2,
+   "buddhacharita"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   1,
+   "devibhagavata-purana"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   5,
+   "gitarthasamgraha-abhinavagupta"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   1,
+   "mahabharata-stati"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   1,
+   "nyaya-bhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   1,
+   "pratyabhijna-hridaya_kshemaraja"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   5,
+   "ramanuja_gitabhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансару",
+   3,
+   "vedartha-samgraha_ramanuja"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   14,
+   "11_mahabharata-striparva"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   3,
+   "14_mahabharata-ashvamedhikaparva"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   1,
+   "18_mahabharata-svargarohanikaparva"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   5,
+   "bhagavadgita-burba"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   2,
+   "bhagavadgita-sementsov"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   1,
+   "bhagavadgita-sharma"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   8,
+   "bhagavadgity"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   8,
+   "buddhacharita"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   25,
+   "devibhagavata-purana"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   2,
+   "gitagovinda"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   9,
+   "gitarthasamgraha-abhinavagupta"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   1,
+   "jabala-up"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   6,
+   "kalika-purana"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   3,
+   "kathasaritsagara-12"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   2,
+   "mahabhagavata-purana"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   1,
+   "mahabharata-ignatiev-xvi-xviii-preface"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   5,
+   "mahabharata-stati"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   5,
+   "nyaya-bhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   2,
+   "pratyabhijna-hridaya_kshemaraja"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   36,
+   "ramanuja_gitabhashya"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   2,
+   "sankhya-karika"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   1,
+   "shaktisangama-tantra"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   5,
+   "shatakatrayam"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   4,
+   "shatakatrayam-serebryakov"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   5,
+   "vedartha-samgraha_ramanuja"
+  ],
+  [
+   "сансар",
+   "lemma_inflected",
+   "сансары",
+   4,
+   "yoga-sutry_vyasa-bhashya"
+  ]
+ ]
+}
