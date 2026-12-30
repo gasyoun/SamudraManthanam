@@ -259,13 +259,27 @@ _VERSE_CACHE_TTL_S = 600.0    # a successful pass is reused this long
 _VERSE_RETRY_S = 60.0         # a failed / timed-out pass is retried no sooner
 _VERSE_SCAN_BATCH = 5000     # rows per trip across aiosqlite's thread hop
 
-# Exactly ONE linear scan of the FTS5 table: no join, no correlation, no
-# predicate on `source_id`. `tests/test_compare_scan.py` pins this in the
-# query plan.
-_VERSE_SCAN_SQL = """
-    SELECT cl.source_id, cl.link_id FROM corpus_lines cl
-    WHERE cl.link_id != ''
-"""
+# Exactly ONE linear scan of the FTS5 table, no correlation, no join per row.
+# `tests/test_compare_scan.py` pins this in the query plan.
+#
+# The pass is restricted to the configured compare sources. That changes
+# nothing in the answer — the per-work filter did the same — and it cuts the
+# rows that cross into Python from the whole table to those sources' lines.
+# It matters on the live corpus, where EVERY row carries a non-empty
+# `link_id`: 30,366 rows instead of 744,151, 0.56 s instead of 1.00 s for the
+# pass (read-only, 30-12-2026 01:18Z). The `IN (SELECT …)` is not correlated:
+# `sources` is read once through its unique index on `filename`.
+def _build_verse_scan_sql() -> str:
+    names = sorted(_FILENAME_TO_TARGETS)
+    quoted = ",".join("'" + name.replace("'", "''") + "'" for name in names)
+    return (
+        "SELECT cl.source_id, cl.link_id FROM corpus_lines cl\n"
+        "    WHERE cl.source_id IN (SELECT s.id FROM sources s WHERE s.filename IN ({}))\n"
+        "      AND cl.link_id != ''".format(quoted)
+    )
+
+
+_VERSE_SCAN_SQL = _build_verse_scan_sql()
 
 
 class VerseScanUnavailable(RuntimeError):

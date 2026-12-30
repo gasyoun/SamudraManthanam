@@ -161,6 +161,22 @@ async def test_verse_scan_is_one_uncorrelated_scan():
     assert "VIRTUAL TABLE INDEX 0:" in plan  # a predicate on link_id can only ever be a pass
     assert "CORRELATED" not in plan, plan
     assert "TEMP B-TREE" not in plan, plan  # nothing is sorted or de-duplicated in SQL
+    # The restriction to the configured sources is read once (an un-correlated
+    # IN-list), never re-evaluated per corpus row.
+    assert "LIST SUBQUERY" in plan, plan
+
+
+@pytest.mark.asyncio
+async def test_the_pass_is_restricted_to_the_configured_sources():
+    """Only lines of the compare sources are fetched; the filenames come from
+    `WORKS`, so a source added to the config is in the pass without touching
+    this module again."""
+    for filename in {s["filename"] for w in WORKS.values() for s in w["sources"]} | {
+        b["filename"] for w in WORKS.values() for b in w.get("bridges", [])
+    }:
+        assert f"s.filename IN (" in cs._VERSE_SCAN_SQL
+        assert f"'{filename}'" in cs._VERSE_SCAN_SQL, filename
+    assert "source_id IN (SELECT s.id FROM sources s" in cs._VERSE_SCAN_SQL
 
 
 @pytest.mark.asyncio

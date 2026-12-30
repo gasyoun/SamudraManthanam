@@ -14,13 +14,13 @@
   INDEX 0:` plus a primary-key lookup per corpus row plus `USE TEMP B-TREE FOR
   DISTINCT`, and the bridge query is another full scan.
 
-  One pass now reads `(source_id, link_id)` for every work — `SCAN cl VIRTUAL
-  TABLE INDEX 0:` and nothing else in the plan — and the per-work grouping,
-  the range expansion and the bridge chapter offsets happen in Python. The
-  result is memoised per process while `corpus_meta.generated_at` is unchanged
-  (10 minutes; a failed pass is not retried for 60 seconds), and a caller
-  waits for the pass for at most 15 seconds. The `/compare/{work}` index
-  pages read the same memo, so they stop paying the pass too.
+  One pass now reads `(source_id, link_id)` for every work — one `SCAN cl
+  VIRTUAL TABLE INDEX 0:` and a source list read once — and the per-work
+  grouping, the range expansion and the bridge chapter offsets happen in
+  Python. The result is memoised per process while `corpus_meta.generated_at`
+  is unchanged (10 minutes; a failed pass is not retried for 60 seconds), and
+  a caller waits for the pass for at most 15 seconds. The `/compare/{work}`
+  index pages read the same memo, so they stop paying the pass too.
 
   One deliberate difference from the degraded path H7877 chose. That route
   serves without hreflang when its pass is late; here an empty `<urlset>`
@@ -52,7 +52,15 @@
   the corpus is unchanged — a faster route that hashes differently lost URLs.
 
   What a read-only session on the live corpus did establish (648 MB
-  `corpus.db`, 744,151 rows, 01:12Z): the four legacy passes cost 2.605 s of
-  SQL (Bhagavadgītā 1.341 s, Yogasūtra 0.633 s, Śatakatrayam 0.631 s), the
-  plans are the ones above, and the single pass returns the same 734, 195 and
-  309 verses — the 1,238 URLs of the live sitemap.
+  `corpus.db`, 744,151 rows, 01:12–01:18Z): the four legacy passes cost
+  2.605 s of SQL (Bhagavadgītā 1.341 s, Yogasūtra 0.633 s, Śatakatrayam
+  0.631 s), the plans are the ones above, and the single pass returns the
+  same 734, 195 and 309 verses — the 1,238 URLs of the live sitemap.
+
+  One pass over the whole table still took 1.00–1.10 s, because every row of
+  the live corpus carries a non-empty `link_id` and all 744,151 of them
+  crossed into Python. The pass is therefore restricted to the configured
+  compare sources, through an un-correlated `IN (SELECT …)` on `sources`: it
+  is still exactly one scan, 30,366 rows cross instead, and the pass takes
+  0.56 s — the first request after a start or a re-ingest, every later one
+  for ten minutes is served from the memo.
